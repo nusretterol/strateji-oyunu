@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { colors } from '@/theme';
 
 // İl gelişmişlik puanı (1–5) ve haritadaki rengi. Puan sunucuda endekslerden hesaplanır (regions.dev_score).
@@ -14,5 +15,5 @@ export function devColor(score: number | undefined) {
 }
 
 export function devLabel(score: number | undefined) {
-  return devLevels.find((l) => l.score === score)?.label ?? '';
+  return t(devLevels.find((l) => l.score === score)?.label ?? '');
 }

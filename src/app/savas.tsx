@@ -11,6 +11,7 @@ import { errorText, useGame } from '@/game/GameProvider';
 import { resourceColors } from '@/game/resourceColors';
 import type { WarRow, WarsOverview, WeaponInfo, WeaponKey } from '@/game/types';
 import { formatDuration, useNow } from '@/game/useNow';
+import { t, trName } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors, radius } from '@/theme';
 
@@ -19,9 +20,9 @@ const tabLabels: Record<Tab, string> = { cephe: 'Cepheler', ordu: 'Ordu', cephan
 type Top = { attacker: { nickname: string; damage: number }[]; defender: { nickname: string; damage: number }[] };
 
 function warTitle(w: WarRow) {
-  if (w.kind === 'training') return 'Eğitim savaşı';
-  if (w.kind === 'revolution') return `${w.region} devrimi`;
-  return `${w.region} cephesi`;
+  if (w.kind === 'training') return t('Eğitim savaşı');
+  if (w.kind === 'revolution') return t('{r} devrimi', { r: w.region ?? '' });
+  return t('{r} cephesi', { r: w.region ?? '' });
 }
 
 export default function Savas() {
@@ -106,8 +107,8 @@ export default function Savas() {
       return;
     }
     const res = r as { damage: number; xp: number; gold: number };
-    const gold = Number(res.gold) > 0 ? ` · +${formatGold(res.gold)} altın` : '';
-    setToast({ id: Date.now(), text: `${formatGold(res.damage)} hasar · +${res.xp} XP${gold}`, tone: 'reward' });
+    const gold = Number(res.gold) > 0 ? ` · +${formatGold(res.gold)} ${t('altın')}` : '';
+    setToast({ id: Date.now(), text: t('{d} hasar · +{x} XP', { d: formatGold(res.damage), x: res.xp }) + gold, tone: 'reward' });
     await Promise.all([load(), refresh(), loadTop(war.id)]);
   }
 
@@ -119,7 +120,7 @@ export default function Savas() {
       setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
       return;
     }
-    setToast({ id: Date.now(), text: `${qty} ${w.name} üretildi`, tone: 'reward' });
+    setToast({ id: Date.now(), text: t('{q} {w} üretildi', { q: qty, w: t(w.name) }), tone: 'reward' });
     await Promise.all([load(), refresh()]);
   }
 
@@ -127,16 +128,16 @@ export default function Savas() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen section="savas" title="Savaş" subtitle={`${activeCount} açık cephe · 10 enerjide ${formatGold(data?.damage_per_10 ?? 0)} hasar`}>
+      <Screen section="savas" title={t('Savaş')} subtitle={t('{n} açık cephe · 10 enerjide {d} hasar', { n: activeCount, d: formatGold(data?.damage_per_10 ?? 0) })}>
         <View style={styles.tabs}>
-          {(['cephe', 'ordu', 'cephanelik'] as const).map((t) => (
+          {(['cephe', 'ordu', 'cephanelik'] as const).map((tb) => (
             <Pressable
-              key={t}
+              key={tb}
               accessibilityRole="tab"
-              accessibilityState={{ selected: tab === t }}
-              onPress={() => setTab(t)}
-              style={[styles.tab, tab === t && styles.tabActive]}>
-              <Text style={[styles.tabText, tab === t && { color: colors.enemy }]}>{tabLabels[t]}</Text>
+              accessibilityState={{ selected: tab === tb }}
+              onPress={() => setTab(tb)}
+              style={[styles.tab, tab === tb && styles.tabActive]}>
+              <Text style={[styles.tabText, tab === tb && { color: colors.enemy }]}>{t(tabLabels[tb])}</Text>
             </Pressable>
           ))}
         </View>
@@ -157,11 +158,11 @@ export default function Savas() {
                 setSide(order.side);
               }}
               style={styles.orderBanner}>
-              <Text style={{ color: colors.enemy, fontWeight: '900', fontSize: 12 }}>ORDU EMRİ</Text>
+              <Text style={{ color: colors.enemy, fontWeight: '900', fontSize: 12 }}>{t('ORDU EMRİ')}</Text>
               <Text style={[styles.bold, { flex: 1 }]} numberOfLines={1}>
                 {orderText(order)}
               </Text>
-              <Text style={{ color: colors.gold, fontWeight: '800', fontSize: 12 }}>+%{Math.round(bonus * 100)} hasar ›</Text>
+              <Text style={{ color: colors.gold, fontWeight: '800', fontSize: 12 }}>{t('+%{b} hasar ›', { b: Math.round(bonus * 100) })}</Text>
             </Pressable>
           ) : null}
           <View style={styles.cols}>
@@ -179,15 +180,15 @@ export default function Savas() {
                       {warTitle(w)}
                     </Text>
                     {w.kind === 'training' ? (
-                      <Text style={styles.small}>Hep açık · XP ve altın kazandırır</Text>
+                      <Text style={styles.small}>{t('Hep açık · XP ve altın kazandırır')}</Text>
                     ) : (
                       <>
                         <Text style={styles.small} numberOfLines={1}>
-                          {w.attacker} → {w.defender}
+                          {trName(w.attacker === 'Devrimciler' ? t('Devrimciler') : w.attacker)} → {trName(w.defender)}
                         </Text>
                         <DamageBar a={w.attacker_damage} d={w.defender_damage} />
                         <Text style={styles.small}>
-                          {w.ends_at ? formatDuration(new Date(w.ends_at).getTime() - now) : ''} kaldı · {formatAmount(total)} hasar
+                          {t('{t} kaldı · {d} hasar', { t: w.ends_at ? formatDuration(new Date(w.ends_at).getTime() - now) : '', d: formatAmount(total) })}
                         </Text>
                       </>
                     )}
@@ -196,10 +197,10 @@ export default function Savas() {
               })}
               {data.recent.length > 0 ? (
                 <Panel>
-                  <PanelTitle>Son biten savaşlar</PanelTitle>
+                  <PanelTitle>{t('Son biten savaşlar')}</PanelTitle>
                   {data.recent.map((r) => (
                     <Text key={r.id} style={styles.small} numberOfLines={2}>
-                      {r.region}: {r.winner === 'attacker' ? `${r.attacker} kazandı` : `${r.defender} savundu`}
+                      {r.region}: {r.winner === 'attacker' ? t('{s} kazandı', { s: trName(r.attacker === 'Devrimciler' ? t('Devrimciler') : r.attacker) }) : t('{s} savundu', { s: trName(r.defender) })}
                     </Text>
                   ))}
                 </Panel>
@@ -231,13 +232,13 @@ export default function Savas() {
                       </View>
                       <View style={{ flexDirection: 'row', gap: 6 }}>
                         <SideButton
-                          label={`Saldır · ${war.attacker}`}
+                          label={t('Saldır · {s}', { s: trName(war.attacker === 'Devrimciler' ? t('Devrimciler') : war.attacker) })}
                           active={side === 'attacker'}
                           color={colors.enemy}
                           onPress={() => setSide('attacker')}
                         />
                         <SideButton
-                          label={`Savun · ${war.defender}`}
+                          label={t('Savun · {s}', { s: trName(war.defender) })}
                           active={side === 'defender'}
                           color={colors.money}
                           onPress={() => setSide('defender')}
@@ -246,18 +247,17 @@ export default function Savas() {
                     </>
                   ) : (
                     <Text style={styles.muted}>
-                      Burada vuruş ili değiştirmez; güç ve seviye kazanırsın. 10 enerji başına +
-                      {formatGold(config.training_gold_per_10 ?? 0.05)} altın.
+                      {t('Burada vuruş ili değiştirmez; güç ve seviye kazanırsın. 10 enerji başına +{g} altın.', { g: formatGold(config.training_gold_per_10 ?? 0.05) })}
                     </Text>
                   )}
 
-                  <Text style={styles.small}>Silah (her 10 enerjide 1 adet harcar)</Text>
+                  <Text style={styles.small}>{t('Silah (her 10 enerjide 1 adet harcar)')}</Text>
                   <View style={styles.chips}>
-                    <WeaponChip label={`Silahsız · ${formatGold(data.damage_per_10)}`} active={weapon === null} onPress={() => setWeapon(null)} />
+                    <WeaponChip label={t('Silahsız · {d}', { d: formatGold(data.damage_per_10) })} active={weapon === null} onPress={() => setWeapon(null)} />
                     {data.weapons.map((w) => (
                       <WeaponChip
                         key={w.key}
-                        label={`${w.name} ${formatGold(Math.floor(Number(w.have)))} · +${formatGold(w.damage)}`}
+                        label={`${t(w.name)} ${formatGold(Math.floor(Number(w.have)))} · +${formatGold(w.damage)}`}
                         active={weapon === w.key}
                         color={resourceColors[w.key]}
                         disabled={Number(w.have) < 1}
@@ -267,43 +267,44 @@ export default function Savas() {
                   </View>
 
                   <Text style={styles.muted}>
-                    Her 10 enerji: {formatGold(Math.round(perHit))} hasar{ordered ? ` (ordu emri +%${Math.round(bonus * 100)})` : ''}
+                    {t('Her 10 enerji: {d} hasar', { d: formatGold(Math.round(perHit)) })}
+                    {ordered ? t(' (ordu emri +%{b})', { b: Math.round(bonus * 100) }) : ''}
                   </Text>
                   <View style={{ flexDirection: 'row', gap: 6 }}>
-                    <GameButton style={{ flex: 1 }} tone="enemy" label={`Vur · ${step}`} onPress={() => hit(step)} disabled={busy || hitsCap < 1} />
+                    <GameButton style={{ flex: 1 }} tone="enemy" label={t('Vur · {n}', { n: step })} onPress={() => hit(step)} disabled={busy || hitsCap < 1} />
                     <GameButton
                       style={{ flex: 1 }}
                       tone="enemy"
-                      label={`Vur · ${Math.min(50, hitsCap * step)}`}
+                      label={t('Vur · {n}', { n: Math.min(50, hitsCap * step) })}
                       onPress={() => hit(Math.min(50, hitsCap * step))}
                       disabled={busy || hitsCap < 5}
                     />
                     <GameButton
                       style={{ flex: 1 }}
                       tone="gold"
-                      label={`Tümü · ${hitsCap * step}`}
+                      label={t('Tümü · {n}', { n: hitsCap * step })}
                       onPress={() => hit(hitsCap * step)}
                       disabled={busy || hitsCap < 2}
                     />
                   </View>
                   {war.my_attacker + war.my_defender > 0 ? (
                     <Text style={styles.small}>
-                      Senin hasarın: {formatGold(war.my_attacker)}
-                      {war.kind !== 'training' ? ` saldırı · ${formatGold(war.my_defender)} savunma` : ''}
+                      {t('Senin hasarın:')} {formatGold(war.my_attacker)}
+                      {war.kind !== 'training' ? t(' saldırı · {d} savunma', { d: formatGold(war.my_defender) }) : ''}
                     </Text>
                   ) : null}
                 </Panel>
 
                 {top ? (
                   <View style={{ flexDirection: 'row', gap: 10 }}>
-                    <TopList title={war.kind === 'training' ? 'En çok vuranlar' : 'Saldıranlar'} rows={top.attacker} color={colors.enemy} />
-                    {war.kind !== 'training' ? <TopList title="Savunanlar" rows={top.defender} color={colors.money} /> : null}
+                    <TopList title={war.kind === 'training' ? t('En çok vuranlar') : t('Saldıranlar')} rows={top.attacker} color={colors.enemy} />
+                    {war.kind !== 'training' ? <TopList title={t('Savunanlar')} rows={top.defender} color={colors.money} /> : null}
                   </View>
                 ) : null}
               </View>
             ) : (
               <Panel style={{ flex: 1 }}>
-                <Text style={styles.muted}>Açık savaş yok.</Text>
+                <Text style={styles.muted}>{t('Açık savaş yok.')}</Text>
               </Panel>
             )}
           </View>
@@ -320,19 +321,19 @@ function Armory({ data, busy, onCraft }: { data: WarsOverview; busy: boolean; on
     <View style={styles.cols}>
       {data.weapons.map((w) => {
         const parts = [
-          w.cost_oil > 0 ? `${formatGold(w.cost_oil)} petrol` : null,
-          w.cost_ore > 0 ? `${formatGold(w.cost_ore)} cevher` : null,
-          w.cost_uranium > 0 ? `${formatGold(w.cost_uranium)} uranyum` : null,
-          w.cost_money > 0 ? `${formatGold(w.cost_money)} para` : null,
+          w.cost_oil > 0 ? `${formatGold(w.cost_oil)} ${t('petrol')}` : null,
+          w.cost_ore > 0 ? `${formatGold(w.cost_ore)} ${t('cevher')}` : null,
+          w.cost_uranium > 0 ? `${formatGold(w.cost_uranium)} ${t('uranyum')}` : null,
+          w.cost_money > 0 ? `${formatGold(w.cost_money)} ${t('para')}` : null,
         ].filter(Boolean);
         return (
           <Panel key={w.key} style={{ flex: 1 }}>
             <PanelTitle>
-              <Text style={{ color: resourceColors[w.key] }}>{w.name}</Text>
+              <Text style={{ color: resourceColors[w.key] }}>{t(w.name)}</Text>
             </PanelTitle>
-            <Text style={styles.bold}>+{formatGold(w.damage)} hasar / 10 enerji</Text>
-            <Text style={styles.muted}>Depoda: {formatGold(Math.floor(Number(w.have)))} adet</Text>
-            <Text style={styles.small}>1 adet: {parts.join(' + ')}</Text>
+            <Text style={styles.bold}>{t('+{d} hasar / 10 enerji', { d: formatGold(w.damage) })}</Text>
+            <Text style={styles.muted}>{t('Depoda: {n} adet', { n: formatGold(Math.floor(Number(w.have))) })}</Text>
+            <Text style={styles.small}>{t('1 adet:')} {parts.join(' + ')}</Text>
             <View style={{ flexDirection: 'row', gap: 6 }}>
               {[1, 10, 100].map((q) => (
                 <GameButton key={q} style={{ flex: 1 }} tone="xp" label={`${q}`} onPress={() => onCraft(w, q)} disabled={busy} />
@@ -342,9 +343,9 @@ function Armory({ data, busy, onCraft }: { data: WarsOverview; busy: boolean; on
         );
       })}
       <Panel style={{ width: 200 }}>
-        <PanelTitle>Nasıl üretilir?</PanelTitle>
+        <PanelTitle>{t('Nasıl üretilir?')}</PanelTitle>
         <Text style={styles.muted}>
-          Silahlar deponda kaynaklardan üretilir. Petrol, cevher ve uranyumu fabrikandan ya da pazardan al. Silahları pazarda da satabilirsin.
+          {t('Silahlar deponda kaynaklardan üretilir. Petrol, cevher ve uranyumu fabrikandan ya da pazardan al. Silahları pazarda da satabilirsin.')}
         </Text>
       </Panel>
     </View>
@@ -404,7 +405,7 @@ function TopList({ title, rows, color }: { title: string; rows: { nickname: stri
   return (
     <Panel style={{ flex: 1 }}>
       <PanelTitle>{title}</PanelTitle>
-      {rows.length === 0 ? <Text style={styles.small}>Henüz kimse vurmadı.</Text> : null}
+      {rows.length === 0 ? <Text style={styles.small}>{t('Henüz kimse vurmadı.')}</Text> : null}
       {rows.map((r, i) => (
         <Pressable
           key={r.nickname}

@@ -5,6 +5,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ProgressBar } from '@/components/ui';
 import { formatAmount, formatGold } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
+import { t } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
@@ -21,16 +22,16 @@ export function TopBar({ title, subtitle, accent, wallet }: { title: string; sub
   // Enerjiyi altınla doldurur; önce bedeli sorar.
   function askRefill() {
     if (missing <= 0) {
-      Alert.alert('Enerji dolu', 'Enerjin zaten tam.');
+      Alert.alert(t('Enerji dolu'), t('Enerjin zaten tam.'));
       return;
     }
-    Alert.alert('Enerjiyi doldur', `${missing} enerji için ${formatGold(refillCost)} altın harcanacak.`, [
-      { text: 'Vazgeç', style: 'cancel' },
+    Alert.alert(t('Enerjiyi doldur'), t('{n} enerji için {g} altın harcanacak.', { n: missing, g: formatGold(refillCost) }), [
+      { text: t('Vazgeç'), style: 'cancel' },
       {
-        text: 'Doldur',
+        text: t('Doldur'),
         onPress: async () => {
           const { error } = await supabase.rpc('refill_energy');
-          if (error) Alert.alert('Olmadı', errorText(error));
+          if (error) Alert.alert(t('Olmadı'), errorText(error));
           await refresh();
         },
       },
@@ -45,12 +46,12 @@ export function TopBar({ title, subtitle, accent, wallet }: { title: string; sub
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Enerji ${wallet.energy} / ${wallet.energyMax}. Altınla doldur`}
+        accessibilityLabel={t('Enerji {a} / {b}. Altınla doldur', { a: wallet.energy, b: wallet.energyMax })}
         onPress={askRefill}
         style={styles.energy}>
         <View style={{ width: 86, gap: 3 }}>
           <View style={styles.row}>
-            <Text style={styles.small}>ENERJİ</Text>
+            <Text style={styles.small}>{t('ENERJİ')}</Text>
             <Text style={[styles.small, { color: colors.text }]}>
               {wallet.energy}/{wallet.energyMax}
             </Text>
@@ -62,21 +63,21 @@ export function TopBar({ title, subtitle, accent, wallet }: { title: string; sub
         </View>
       </Pressable>
       {staff ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Yönetim" onPress={() => router.navigate('/yonetim')} style={styles.iconBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Yönetim')} onPress={() => router.navigate('/yonetim')} style={styles.iconBtn}>
           <Ionicons name="shield-half" size={20} color={colors.enemy} />
         </Pressable>
       ) : null}
-      <Pressable accessibilityRole="button" accessibilityLabel="Sohbet" onPress={() => router.navigate('/sohbet')} style={styles.iconBtn}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Sohbet')} onPress={() => router.navigate('/sohbet')} style={styles.iconBtn}>
         <Ionicons name="chatbubbles" size={20} color={colors.money} />
       </Pressable>
       <View style={styles.chip}>
         <Text style={styles.chipText}>{formatAmount(wallet.money)}</Text>
       </View>
       <View style={[styles.chip, { backgroundColor: colors.goldBg, paddingRight: 3 }]}>
-        <Text style={[styles.chipText, { color: colors.gold }]}>{formatGold(wallet.gold)} altın</Text>
+        <Text style={[styles.chipText, { color: colors.gold }]}>{formatGold(wallet.gold)} {t('altın')}</Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Altın satın al"
+          accessibilityLabel={t('Altın satın al')}
           onPress={() => router.navigate('/magaza')}
           style={styles.plus}>
           <Text style={styles.plusText}>+</Text>

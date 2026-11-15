@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 
 import { GameButton } from '@/components/ui';
 import { errorText, useGame } from '@/game/GameProvider';
+import { t } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
@@ -32,13 +33,13 @@ export function LoginScreen() {
   async function doLogin() {
     setError(null);
     if (!login.trim() || password.length < 8) {
-      setError('Kullanıcı adını ve en az 8 karakterlik şifreni yaz.');
+      setError(t('Kullanıcı adını ve en az 8 karakterlik şifreni yaz.'));
       return;
     }
     setBusy(true);
     const { data, error: e } = await supabase.functions.invoke('login', { body: { login: login.trim(), password } });
     if (e || !data?.access_token) {
-      let msg = 'Kullanıcı adı veya şifre hatalı.';
+      let msg = t('Kullanıcı adı veya şifre hatalı.');
       try {
         const body = await (e as { context?: Response })?.context?.json();
         if (body?.error) msg = body.error;
@@ -56,7 +57,7 @@ export function LoginScreen() {
     setError(null);
     const clean = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
-      setError('Geçerli bir e-posta adresi yaz.');
+      setError(t('Geçerli bir e-posta adresi yaz.'));
       return;
     }
     setBusy(true);
@@ -68,7 +69,7 @@ export function LoginScreen() {
     if (e) {
       setError(
         mode === 'forgot' && /signups not allowed|not found/i.test(e.message)
-          ? 'Bu e-postayla kayıtlı hesap yok.'
+          ? t('Bu e-postayla kayıtlı hesap yok.')
           : errorText(e),
       );
     } else setCodeSent(true);
@@ -82,7 +83,7 @@ export function LoginScreen() {
     setBusy(false);
     if (e) {
       if (mode === 'forgot') setNeedsPassword(false);
-      setError('Kod hatalı ya da süresi dolmuş. Yeni kod iste.');
+      setError(t('Kod hatalı ya da süresi dolmuş. Yeni kod iste.'));
     }
   }
 
@@ -90,59 +91,59 @@ export function LoginScreen() {
     <View style={styles.wrap}>
       <View style={styles.left}>
         <Text style={styles.brand}>[OYUN ADI]</Text>
-        <Text style={styles.hero}>Kendi devletini kur.</Text>
-        <Text style={styles.sub}>Çalış, güçlen, partini büyüt ve devletini yönet. Telefondan da bilgisayardan da aynı hesapla oyna.</Text>
+        <Text style={styles.hero}>{t('Kendi devletini kur.')}</Text>
+        <Text style={styles.sub}>{t('Çalış, güçlen, partini büyüt ve devletini yönet. Telefondan da bilgisayardan da aynı hesapla oyna.')}</Text>
       </View>
 
       <View style={styles.card}>
         <View style={styles.tabs}>
-          <Tab label="Giriş yap" on={mode === 'login'} onPress={() => switchMode('login')} />
-          <Tab label="Kayıt ol" on={mode === 'register'} onPress={() => switchMode('register')} />
+          <Tab label={t('Giriş yap')} on={mode === 'login'} onPress={() => switchMode('login')} />
+          <Tab label={t('Kayıt ol')} on={mode === 'register'} onPress={() => switchMode('register')} />
         </View>
 
         {mode === 'login' ? (
           <>
-            <Field label="Kullanıcı adı veya e-posta" value={login} onChange={setLogin} autoComplete="username" />
-            <Field label="Şifre" value={password} onChange={setPassword} secure autoComplete="current-password" onSubmit={doLogin} />
-            <GameButton label={busy ? 'Giriş yapılıyor…' : 'Giriş yap'} onPress={doLogin} disabled={busy} />
+            <Field label={t('Kullanıcı adı veya e-posta')} value={login} onChange={setLogin} autoComplete="username" />
+            <Field label={t('Şifre')} value={password} onChange={setPassword} secure autoComplete="current-password" onSubmit={doLogin} />
+            <GameButton label={busy ? t('Giriş yapılıyor…') : t('Giriş yap')} onPress={doLogin} disabled={busy} />
             <Pressable accessibilityRole="button" onPress={() => switchMode('forgot')} style={styles.link}>
-              <Text style={styles.linkText}>Şifremi unuttum</Text>
+              <Text style={styles.linkText}>{t('Şifremi unuttum')}</Text>
             </Pressable>
           </>
         ) : !codeSent ? (
           <>
-            <Text style={styles.title}>{mode === 'register' ? 'E-postanı doğrula' : 'Şifreni sıfırla'}</Text>
-            <Field label="E-posta adresin" value={email} onChange={setEmail} keyboard="email-address" autoComplete="email" onSubmit={sendCode} />
+            <Text style={styles.title}>{mode === 'register' ? t('E-postanı doğrula') : t('Şifreni sıfırla')}</Text>
+            <Field label={t('E-posta adresin')} value={email} onChange={setEmail} keyboard="email-address" autoComplete="email" onSubmit={sendCode} />
             <Text style={styles.hint}>
               {mode === 'register'
-                ? 'Bu adrese tek seferlik bir doğrulama kodu göndereceğiz. Sonra kullanıcı adını ve şifreni belirleyeceksin.'
-                : 'Bu adrese bir kod göndereceğiz, sonra yeni şifreni belirleyeceksin.'}
+                ? t('Bu adrese tek seferlik bir doğrulama kodu göndereceğiz. Sonra kullanıcı adını ve şifreni belirleyeceksin.')
+                : t('Bu adrese bir kod göndereceğiz, sonra yeni şifreni belirleyeceksin.')}
             </Text>
-            <GameButton label={busy ? 'Gönderiliyor…' : 'Kod gönder'} onPress={sendCode} disabled={busy} />
+            <GameButton label={busy ? t('Gönderiliyor…') : t('Kod gönder')} onPress={sendCode} disabled={busy} />
             {mode === 'forgot' ? (
               <Pressable accessibilityRole="button" onPress={() => switchMode('login')} style={styles.link}>
-                <Text style={styles.linkText}>Girişe dön</Text>
+                <Text style={styles.linkText}>{t('Girişe dön')}</Text>
               </Pressable>
             ) : null}
           </>
         ) : (
           <>
-            <Text style={styles.title}>Kodu gir</Text>
-            <Text style={styles.hint}>{email} adresine gelen kodu yaz. Gelmediyse spam klasörüne bak.</Text>
+            <Text style={styles.title}>{t('Kodu gir')}</Text>
+            <Text style={styles.hint}>{t('{e} adresine gelen kodu yaz. Gelmediyse spam klasörüne bak.', { e: email })}</Text>
             <TextInput
-              accessibilityLabel="Doğrulama kodu"
+              accessibilityLabel={t('Doğrulama kodu')}
               value={code}
-              onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 10))}
+              onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 10))}
               keyboardType="number-pad"
               autoComplete="one-time-code"
-              placeholder="kod"
+              placeholder={t('kod')}
               placeholderTextColor={colors.faint}
               style={[styles.input, styles.code]}
               onSubmitEditing={verify}
             />
-            <GameButton label={busy ? 'Kontrol ediliyor…' : 'Doğrula'} onPress={verify} disabled={busy || code.length < 6} />
+            <GameButton label={busy ? t('Kontrol ediliyor…') : t('Doğrula')} onPress={verify} disabled={busy || code.length < 6} />
             <Pressable accessibilityRole="button" onPress={() => setCodeSent(false)} style={styles.link}>
-              <Text style={styles.linkText}>E-postayı değiştir</Text>
+              <Text style={styles.linkText}>{t('E-postayı değiştir')}</Text>
             </Pressable>
           </>
         )}

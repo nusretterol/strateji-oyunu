@@ -14,6 +14,7 @@ import { CreateCharacterScreen } from '@/features/CreateCharacterScreen';
 import { LoginScreen } from '@/features/LoginScreen';
 import { SetPasswordScreen } from '@/features/SetPasswordScreen';
 import { GameProvider, useGame } from '@/game/GameProvider';
+import { t, translateError, useLang } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
@@ -48,10 +49,10 @@ function Gate() {
   if (blocked) {
     return (
       <View style={[styles.root, styles.center, { gap: 12, padding: 24 }]}>
-        <Text style={{ color: colors.enemy, fontSize: 20, fontWeight: '800' }}>Hesabın askıya alındı</Text>
-        <Text style={{ color: colors.muted, textAlign: 'center' }}>{blocked}</Text>
+        <Text style={{ color: colors.enemy, fontSize: 20, fontWeight: '800' }}>{t('Hesabın askıya alındı')}</Text>
+        <Text style={{ color: colors.muted, textAlign: 'center' }}>{translateError(blocked)}</Text>
         <Pressable accessibilityRole="button" onPress={signOut} style={{ minHeight: 44, justifyContent: 'center' }}>
-          <Text style={{ color: colors.text, fontWeight: '800' }}>Çıkış yap</Text>
+          <Text style={{ color: colors.text, fontWeight: '800' }}>{t('Çıkış yap')}</Text>
         </Pressable>
       </View>
     );
@@ -92,6 +93,8 @@ async function applyUpdateIfAvailable() {
 }
 
 export default function RootLayout() {
+  // Dil değişince oyun ağacı yeniden kurulur ve tüm metinler yeni dilde çizilir.
+  const lang = useLang();
   useEffect(() => {
     applyUpdateIfAvailable();
     if (Platform.OS !== 'web') {
@@ -105,7 +108,7 @@ export default function RootLayout() {
       <StatusBar hidden />
       <SafeAreaView edges={['left', 'right']} style={styles.root}>
         <GameProvider>
-          <Gate />
+          <Gate key={lang} />
         </GameProvider>
       </SafeAreaView>
     </SafeAreaProvider>

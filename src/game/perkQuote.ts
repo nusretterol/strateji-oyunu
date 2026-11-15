@@ -1,3 +1,5 @@
+import { t } from '@/i18n';
+
 // Veritabanındaki private.perk_quote ile aynı formül. Yalnızca ekranda tahmini
 // süre ve fiyatı göstermek için; asıl hesap ve kesinti sunucuda yapılır.
 export function perkQuote(
@@ -22,6 +24,6 @@ export function perkQuote(
 export function humanDuration(seconds: number) {
   const h = Math.floor(seconds / 3600);
   const m = Math.ceil((seconds % 3600) / 60);
-  if (h > 0) return `${h}s ${m}d`;
-  return `${Math.max(1, m)} dk`;
+  if (h > 0) return t('{h}s {m}d', { h, m });
+  return t('{m} dk', { m: Math.max(1, m) });
 }

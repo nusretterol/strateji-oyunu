@@ -10,6 +10,7 @@ import { formatGold } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { resourceNames, type ResourceKey } from '@/game/types';
 import { formatDuration, useNow } from '@/game/useNow';
+import { t, translateError, translateTitle, trName } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors, radius } from '@/theme';
 
@@ -142,20 +143,20 @@ export default function Siyaset() {
     <View style={{ flex: 1 }}>
       <Screen
         section="siyaset"
-        title="Siyaset"
-        subtitle={data?.state ? `${data.state.name} · Başkan ${data.state.president ?? 'yok'}` : 'Devletsiz bölge'}>
+        title={t('Siyaset')}
+        subtitle={data?.state ? t('{s} · Başkan {p}', { s: trName(data.state.name), p: data.state.president ?? t('yok') }) : t('Devletsiz bölge')}>
         <View style={styles.tabs}>
-          {(['devlet', 'secim', 'parti'] as const).map((t) => {
-            const badge = t === 'devlet' ? openVotes : t === 'secim' ? openElections : 0;
+          {(['devlet', 'secim', 'parti'] as const).map((tb) => {
+            const badge = tb === 'devlet' ? openVotes : tb === 'secim' ? openElections : 0;
             return (
               <Pressable
-                key={t}
+                key={tb}
                 accessibilityRole="tab"
-                accessibilityState={{ selected: tab === t }}
-                onPress={() => setTab(t)}
-                style={[styles.tab, tab === t && styles.tabActive]}>
-                <Text style={[styles.tabText, tab === t && { color: colors.gold }]}>
-                  {tabLabels[t]}
+                accessibilityState={{ selected: tab === tb }}
+                onPress={() => setTab(tb)}
+                style={[styles.tab, tab === tb && styles.tabActive]}>
+                <Text style={[styles.tabText, tab === tb && { color: colors.gold }]}>
+                  {t(tabLabels[tb])}
                   {badge > 0 ? ` · ${badge}` : ''}
                 </Text>
               </Pressable>
@@ -167,8 +168,8 @@ export default function Siyaset() {
           <ActivityIndicator color={colors.gold} />
         ) : !data.state ? (
           <Panel>
-            <Text style={styles.bold}>İkamet ettiğin il bir devlete bağlı değil.</Text>
-            <Text style={styles.muted}>Siyasete katılmak için bir devletin iline taşınıp orada ikamet etmelisin (Harita).</Text>
+            <Text style={styles.bold}>{t('İkamet ettiğin il bir devlete bağlı değil.')}</Text>
+            <Text style={styles.muted}>{t('Siyasete katılmak için bir devletin iline taşınıp orada ikamet etmelisin (Harita).')}</Text>
           </Panel>
         ) : tab === 'devlet' ? (
           <StateTab data={data} busy={busy} now={now} run={run} />
@@ -192,28 +193,28 @@ function StateTab({ data, busy, now, run }: { data: Politics; busy: boolean; now
     <View style={styles.cols}>
       <View style={{ width: 250, gap: 10 }}>
         <Panel style={{ borderLeftWidth: 4, borderLeftColor: st.color }}>
-          <Text style={styles.title}>{st.name}</Text>
+          <Text style={styles.title}>{trName(st.name)}</Text>
           <Text style={styles.muted}>
-            Başkan {st.president ?? 'yok'}
-            {st.is_president ? ' (sen)' : ''}
+            {t('Başkan {p}', { p: st.president ?? t('yok') })}
+            {st.is_president ? ` (${t('sen')})` : ''}
           </Text>
           <Text style={styles.small}>
-            Başkent {st.capital ?? '—'} · {st.regions} il · {st.citizens} vatandaş · Vergi %{st.tax_pct}
+            {t('Başkent {c} · {r} il · {n} vatandaş · Vergi %{x}', { c: st.capital ?? '—', r: st.regions, n: st.citizens, x: st.tax_pct })}
           </Text>
-          <Text style={styles.small}>BÜTÇE</Text>
-          {budget.length === 0 ? <Text style={styles.small}>Bütçe boş</Text> : null}
+          <Text style={styles.small}>{t('BÜTÇE')}</Text>
+          {budget.length === 0 ? <Text style={styles.small}>{t('Bütçe boş')}</Text> : null}
           {budget.map(([k, v]) => (
             <View key={k} style={styles.rowBetween}>
-              <Text style={styles.muted}>{budgetNames[k] ?? k}</Text>
+              <Text style={styles.muted}>{t(budgetNames[k] ?? k)}</Text>
               <Text style={styles.bold}>{formatGold(v)}</Text>
             </View>
           ))}
-          <Text style={styles.small}>Bütçe vergiden ve devlet fabrikalarından dolar.</Text>
+          <Text style={styles.small}>{t('Bütçe vergiden ve devlet fabrikalarından dolar.')}</Text>
         </Panel>
 
         <Panel>
-          <PanelTitle>Meclis · {data.seats_total} sandalye</PanelTitle>
-          {data.parliament.length === 0 ? <Text style={styles.small}>Meclis boş. İlk meclis seçimini bekle.</Text> : null}
+          <PanelTitle>{t('Meclis · {n} sandalye', { n: data.seats_total })}</PanelTitle>
+          {data.parliament.length === 0 ? <Text style={styles.small}>{t('Meclis boş. İlk meclis seçimini bekle.')}</Text> : null}
           <View style={styles.seatBar}>
             {data.parliament.map((p) => (
               <View key={p.party} style={{ flex: p.seats, backgroundColor: p.color }} />
@@ -221,16 +222,16 @@ function StateTab({ data, busy, now, run }: { data: Politics; busy: boolean; now
           </View>
           {data.parliament.map((p) => (
             <Text key={p.party} style={styles.small} numberOfLines={2}>
-              <Text style={{ color: p.color, fontWeight: '800' }}>{p.party}</Text> · {p.seats} · {p.deputies.join(', ')}
+              <Text style={{ color: p.color, fontWeight: '800' }}>{p.party === 'Bağımsız' ? t('Bağımsız') : p.party}</Text> · {p.seats} · {p.deputies.join(', ')}
             </Text>
           ))}
         </Panel>
 
         <Panel>
-          <PanelTitle>İkamet</PanelTitle>
-          <Text style={styles.muted}>İkamet: {data.residence?.name ?? '—'}</Text>
+          <PanelTitle>{t('İkamet')}</PanelTitle>
+          <Text style={styles.muted}>{t('İkamet: {r}', { r: data.residence?.name ?? '—' })}</Text>
           <Text style={styles.small}>
-            Oy ve parti hakkın ikamet ettiğin ilin devletinde. Taşınmak için Harita'da bir ile git ve "Burada ikamet et" de.
+            {t('Oy ve parti hakkın ikamet ettiğin ilin devletinde. Taşınmak için Harita\'da bir ile git ve "Burada ikamet et" de.')}
           </Text>
         </Panel>
       </View>
@@ -238,11 +239,11 @@ function StateTab({ data, busy, now, run }: { data: Politics; busy: boolean; now
       <View style={{ flex: 1, gap: 10 }}>
         {data.can_legislate ? <ProposeLaw data={data} busy={busy} run={run} /> : null}
         <Panel>
-          <PanelTitle>Kanunlar</PanelTitle>
+          <PanelTitle>{t('Kanunlar')}</PanelTitle>
           {!data.can_legislate ? (
-            <Text style={styles.small}>Kanunları milletvekilleri ve başkan önerir ve oylar. Meclise girmek için partiye katıl, seçimi kazan.</Text>
+            <Text style={styles.small}>{t('Kanunları milletvekilleri ve başkan önerir ve oylar. Meclise girmek için partiye katıl, seçimi kazan.')}</Text>
           ) : null}
-          {data.laws.length === 0 ? <Text style={styles.small}>Henüz kanun yok.</Text> : null}
+          {data.laws.length === 0 ? <Text style={styles.small}>{t('Henüz kanun yok.')}</Text> : null}
           {data.laws.map((l) => (
             <LawCard key={l.id} law={l} canVote={data.can_legislate} busy={busy} now={now} run={run} />
           ))}
@@ -261,28 +262,28 @@ const statusText: Record<Law['status'], { label: string; color: string }> = {
 
 function LawCard({ law, canVote, busy, now, run }: { law: Law; canVote: boolean; busy: boolean; now: number; run: Run }) {
   const st = statusText[law.status];
-  const voteDone = (s: unknown) => (s === 'passed' ? 'Kanun kabul edildi' : s === 'rejected' ? 'Kanun reddedildi' : 'Oyun kaydedildi');
+  const voteDone = (s: unknown) => (s === 'passed' ? t('Kanun kabul edildi') : s === 'rejected' ? t('Kanun reddedildi') : t('Oyun kaydedildi'));
   return (
     <View style={styles.law}>
       <View style={styles.rowBetween}>
         <Text style={[styles.bold, { flex: 1 }]} numberOfLines={2}>
-          {law.title}
+          {translateTitle(law.title)}
         </Text>
-        <Text style={{ color: st.color, fontWeight: '800', fontSize: 12 }}>{st.label}</Text>
+        <Text style={{ color: st.color, fontWeight: '800', fontSize: 12 }}>{t(st.label)}</Text>
       </View>
       <Text style={styles.small}>
-        {law.proposer ?? '—'} önerdi · Evet {law.yes} · Hayır {law.no}
+        {t('{p} önerdi · Evet {y} · Hayır {n}', { p: law.proposer ?? '—', y: law.yes, n: law.no })}
         {law.status === 'voting' ? ` · ${formatDuration(new Date(law.ends_at).getTime() - now)}` : ''}
       </Text>
-      {law.note ? <Text style={[styles.small, { color: colors.enemy }]}>{law.note}</Text> : null}
+      {law.note ? <Text style={[styles.small, { color: colors.enemy }]}>{translateError(law.note)}</Text> : null}
       {law.status === 'voting' && canVote ? (
         law.my_vote === null ? (
           <View style={{ flexDirection: 'row', gap: 6 }}>
-            <GameButton style={{ flex: 1 }} label="Evet" onPress={() => run('vote_law', { p_law: law.id, p_yes: true }, voteDone)} disabled={busy} />
-            <GameButton style={{ flex: 1 }} tone="enemy" label="Hayır" onPress={() => run('vote_law', { p_law: law.id, p_yes: false }, voteDone)} disabled={busy} />
+            <GameButton style={{ flex: 1 }} label={t('Evet')} onPress={() => run('vote_law', { p_law: law.id, p_yes: true }, voteDone)} disabled={busy} />
+            <GameButton style={{ flex: 1 }} tone="enemy" label={t('Hayır')} onPress={() => run('vote_law', { p_law: law.id, p_yes: false }, voteDone)} disabled={busy} />
           </View>
         ) : (
-          <Text style={styles.small}>Oyun: {law.my_vote ? 'Evet' : 'Hayır'}</Text>
+          <Text style={styles.small}>{t('Oyun:')} {law.my_vote ? t('Evet') : t('Hayır')}</Text>
         )
       ) : null}
     </View>
@@ -313,15 +314,15 @@ function ProposeLaw({ data, busy, run }: { data: Politics; busy: boolean; run: R
   const [item, setItem] = useState('gold');
   const [amount, setAmount] = useState(10);
 
-  const regionList = kind === 'war' ? data.war_targets.map((t) => ({ id: t.id, name: `${t.name} · ${t.state ?? 'devletsiz'}`, score: 0 })) : data.my_regions.map((r) => ({ id: r.id, name: r.name, score: r.dev_score }));
+  const regionList = kind === 'war' ? data.war_targets.map((w) => ({ id: w.id, name: `${w.name} · ${w.state ? trName(w.state) : t('devletsiz')}`, score: 0 })) : data.my_regions.map((r) => ({ id: r.id, name: r.name, score: r.dev_score }));
   const sel = data.my_regions.find((r) => r.id === region);
   const nextLevel = sel ? Number(sel[index]) + 1 : 0;
   const nextRes = sel ? (sel.resources?.[resource] ?? 0) + 1 : 0;
 
   let cost = '';
-  if (kind === 'war') cost = `Bütçeden ${data.costs.war_gold} altın`;
-  if (kind === 'build' && sel) cost = `Bütçeden ${formatGold(data.costs.build_gold * nextLevel)} altın + ${formatGold(data.costs.build_ore * nextLevel)} cevher · ${indexNames[index]} ${nextLevel - 1} → ${nextLevel}`;
-  if (kind === 'develop' && sel) cost = `Bütçeden ${formatGold(data.costs.develop_gold * nextRes)} altın · ${resourceNames[resource]} ${nextRes - 1} → ${nextRes}`;
+  if (kind === 'war') cost = t('Bütçeden {g} altın', { g: data.costs.war_gold });
+  if (kind === 'build' && sel) cost = t('Bütçeden {g} altın + {o} cevher', { g: formatGold(data.costs.build_gold * nextLevel), o: formatGold(data.costs.build_ore * nextLevel) }) + ` · ${t(indexNames[index])} ${nextLevel - 1} → ${nextLevel}`;
+  if (kind === 'develop' && sel) cost = t('Bütçeden {g} altın', { g: formatGold(data.costs.develop_gold * nextRes) }) + ` · ${resourceNames[resource]} ${nextRes - 1} → ${nextRes}`;
 
   function submit() {
     const params: Record<string, unknown> =
@@ -334,15 +335,15 @@ function ProposeLaw({ data, busy, run }: { data: Politics; busy: boolean; run: R
             : kind === 'develop'
               ? { region_id: region, resource }
               : { nickname, item, amount };
-    run('propose_law', { p_kind: kind, p_params: params }, () => 'Kanun önerildi, oylamada');
+    run('propose_law', { p_kind: kind, p_params: params }, () => t('Kanun önerildi, oylamada'));
   }
 
   return (
     <Panel>
-      <PanelTitle>Kanun öner</PanelTitle>
+      <PanelTitle>{t('Kanun öner')}</PanelTitle>
       <View style={styles.chips}>
         {lawKinds.map((k) => (
-          <Chip key={k.key} label={k.label} active={kind === k.key} onPress={() => setKind(k.key)} />
+          <Chip key={k.key} label={t(k.label)} active={kind === k.key} onPress={() => setKind(k.key)} />
         ))}
       </View>
 
@@ -356,7 +357,7 @@ function ProposeLaw({ data, busy, run }: { data: Politics; busy: boolean; run: R
 
       {kind === 'war' || kind === 'build' || kind === 'develop' ? (
         regionList.length === 0 ? (
-          <Text style={styles.small}>{kind === 'war' ? 'Saldırılabilecek komşu il yok (başka devlet olmalı).' : 'İl yok.'}</Text>
+          <Text style={styles.small}>{kind === 'war' ? t('Saldırılabilecek komşu il yok (başka devlet olmalı).') : t('İl yok.')}</Text>
         ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
             {regionList.map((r) => (
@@ -369,7 +370,7 @@ function ProposeLaw({ data, busy, run }: { data: Politics; busy: boolean; run: R
       {kind === 'build' ? (
         <View style={styles.chips}>
           {(['health', 'education', 'military', 'development'] as const).map((k) => (
-            <Chip key={k} label={`${indexNames[k]}${sel ? ` ${sel[k]}` : ''}`} active={index === k} onPress={() => setIndex(k)} />
+            <Chip key={k} label={`${t(indexNames[k])}${sel ? ` ${sel[k]}` : ''}`} active={index === k} onPress={() => setIndex(k)} />
           ))}
         </View>
       ) : null}
@@ -385,17 +386,17 @@ function ProposeLaw({ data, busy, run }: { data: Politics; busy: boolean; run: R
       {kind === 'transfer' ? (
         <>
           <TextInput
-            accessibilityLabel="Oyuncu adı"
+            accessibilityLabel={t('Oyuncu adı')}
             value={nickname}
             onChangeText={setNickname}
-            placeholder="Oyuncu adı"
+            placeholder={t('Oyuncu adı')}
             placeholderTextColor={colors.faint}
             autoCapitalize="none"
             style={styles.input}
           />
           <View style={styles.chips}>
             {['gold', 'money', 'oil', 'ore', 'uranium'].map((k) => (
-              <Chip key={k} label={budgetNames[k]} active={item === k} onPress={() => setItem(k)} />
+              <Chip key={k} label={t(budgetNames[k])} active={item === k} onPress={() => setItem(k)} />
             ))}
           </View>
           <View style={styles.chips}>
@@ -409,7 +410,7 @@ function ProposeLaw({ data, busy, run }: { data: Politics; busy: boolean; run: R
       {cost ? <Text style={styles.small}>{cost}</Text> : null}
       <GameButton
         tone="gold"
-        label="Öner (evet oyunla)"
+        label={t('Öner (evet oyunla)')}
         onPress={submit}
         disabled={busy || ((kind === 'war' || kind === 'build' || kind === 'develop') && !region) || (kind === 'transfer' && nickname.trim().length < 3)}
       />
@@ -423,18 +424,18 @@ function ElectionTab({ data, busy, now, run }: { data: Politics; busy: boolean; 
       <View style={{ flex: 1, gap: 10 }}>
         {data.elections.length === 0 ? (
           <Panel>
-            <Text style={styles.muted}>Şu an açık seçim yok. Sonraki seçim zamanı gelince burada açılır.</Text>
+            <Text style={styles.muted}>{t('Şu an açık seçim yok. Sonraki seçim zamanı gelince burada açılır.')}</Text>
           </Panel>
         ) : null}
         {data.elections.map((e) => (
           <Panel key={e.id}>
             <PanelTitle right={<Text style={[styles.bold, { color: colors.gold }]}>{formatDuration(new Date(e.ends_at).getTime() - now)}</Text>}>
-              {e.kind === 'parliament' ? 'Meclis seçimi' : 'Başkanlık seçimi'}
+              {e.kind === 'parliament' ? t('Meclis seçimi') : t('Başkanlık seçimi')}
             </PanelTitle>
-            <Text style={styles.small}>{e.turnout} oy kullanıldı · oylar gizli, sonuç seçim bitince açıklanır</Text>
+            <Text style={styles.small}>{t('{n} oy kullanıldı · oylar gizli, sonuç seçim bitince açıklanır', { n: e.turnout })}</Text>
             {e.kind === 'parliament' ? (
               data.parties.length === 0 ? (
-                <Text style={styles.small}>Henüz parti yok. Partiler sekmesinden kur.</Text>
+                <Text style={styles.small}>{t('Henüz parti yok. Partiler sekmesinden kur.')}</Text>
               ) : (
                 data.parties.map((p) => (
                   <View key={p.id} style={styles.voteRow}>
@@ -442,9 +443,9 @@ function ElectionTab({ data, busy, now, run }: { data: Politics; busy: boolean; 
                     <Text style={[styles.bold, { flex: 1 }]} numberOfLines={1}>
                       {p.name}
                     </Text>
-                    <Text style={styles.small}>{p.members} üye</Text>
+                    <Text style={styles.small}>{t('{n} üye', { n: p.members })}</Text>
                     {e.my_vote === null ? (
-                      <GameButton label="Oy ver" onPress={() => run('vote_election', { p_election: e.id, p_party: p.id }, () => `${p.name} partisine oy verdin`)} disabled={busy} />
+                      <GameButton label={t('Oy ver')} onPress={() => run('vote_election', { p_election: e.id, p_party: p.id }, () => t('{p} partisine oy verdin', { p: p.name }))} disabled={busy} />
                     ) : e.my_vote === String(p.id) ? (
                       <Text style={{ color: colors.friend, fontWeight: '800' }}>Oyun ✓</Text>
                     ) : null}
@@ -453,23 +454,23 @@ function ElectionTab({ data, busy, now, run }: { data: Politics; busy: boolean; 
               )
             ) : (
               <>
-                {e.candidates.length === 0 ? <Text style={styles.small}>Henüz aday yok.</Text> : null}
+                {e.candidates.length === 0 ? <Text style={styles.small}>{t('Henüz aday yok.')}</Text> : null}
                 {e.candidates.map((c) => (
                   <View key={c.id} style={styles.voteRow}>
                     <Text style={[styles.bold, { flex: 1 }]} numberOfLines={1}>
-                      {c.nickname} <Text style={styles.small}>Sv {c.level}{c.party ? ` · ${c.party}` : ''}</Text>
+                      {c.nickname} <Text style={styles.small}>{t('Sv {l}', { l: c.level })}{c.party ? ` · ${c.party}` : ''}</Text>
                     </Text>
                     {e.my_vote === null ? (
-                      <GameButton label="Oy ver" onPress={() => run('vote_election', { p_election: e.id, p_candidate: c.id }, () => `${c.nickname} adayına oy verdin`)} disabled={busy} />
+                      <GameButton label={t('Oy ver')} onPress={() => run('vote_election', { p_election: e.id, p_candidate: c.id }, () => t('{c} adayına oy verdin', { c: c.nickname }))} disabled={busy} />
                     ) : e.my_vote === c.id ? (
                       <Text style={{ color: colors.friend, fontWeight: '800' }}>Oyun ✓</Text>
                     ) : null}
                   </View>
                 ))}
                 {!e.i_am_candidate ? (
-                  <GameButton tone="gold" label="Aday ol" onPress={() => run('register_candidate', { p_election: e.id }, () => 'Adaylığın alındı')} disabled={busy} />
+                  <GameButton tone="gold" label={t('Aday ol')} onPress={() => run('register_candidate', { p_election: e.id }, () => t('Adaylığın alındı'))} disabled={busy} />
                 ) : (
-                  <Text style={styles.small}>Adaysın.</Text>
+                  <Text style={styles.small}>{t('Adaysın.')}</Text>
                 )}
               </>
             )}
@@ -477,16 +478,17 @@ function ElectionTab({ data, busy, now, run }: { data: Politics; busy: boolean; 
         ))}
       </View>
       <Panel style={{ width: 250 }}>
-        <PanelTitle>Son sonuçlar</PanelTitle>
-        {data.last_results.length === 0 ? <Text style={styles.small}>Henüz seçim sonuçlanmadı.</Text> : null}
+        <PanelTitle>{t('Son sonuçlar')}</PanelTitle>
+        {data.last_results.length === 0 ? <Text style={styles.small}>{t('Henüz seçim sonuçlanmadı.')}</Text> : null}
         {data.last_results.map((r, i) => (
           <View key={i} style={{ gap: 2 }}>
-            <Text style={styles.bold}>{r.kind === 'parliament' ? 'Meclis' : 'Başkanlık'}</Text>
-            {(r.result ?? []).length === 0 ? <Text style={styles.small}>Oy kullanılmadı.</Text> : null}
+            <Text style={styles.bold}>{r.kind === 'parliament' ? t('Meclis') : t('Başkanlık')}</Text>
+            {(r.result ?? []).length === 0 ? <Text style={styles.small}>{t('Oy kullanılmadı.')}</Text> : null}
             {(r.result ?? []).map((x, j) => (
               <Text key={j} style={styles.small}>
-                {x.party ?? x.candidate} · {x.votes} oy{x.seats !== undefined ? ` · ${x.seats} sandalye` : ''}
-                {x.winner ? ' · kazandı' : ''}
+                {x.party ?? x.candidate} · {t('{n} oy', { n: x.votes })}
+                {x.seats !== undefined ? ` · ${t('{n} sandalye', { n: x.seats })}` : ''}
+                {x.winner ? ` · ${t('kazandı')}` : ''}
               </Text>
             ))}
           </View>
@@ -509,14 +511,14 @@ function PartyTab({ data, busy, run, gold }: { data: Politics; busy: boolean; ru
           <PanelTitle>{mp.name}</PanelTitle>
           {mp.members.map((m) => (
             <Text key={m.nickname} style={styles.muted}>
-              {m.nickname} · Sv {m.level}
-              {m.leader ? ' · başkan' : ''}
-              {m.deputy ? ' · milletvekili' : ''}
+              {m.nickname} · {t('Sv {l}', { l: m.level })}
+              {m.leader ? ` · ${t('başkan')}` : ''}
+              {m.deputy ? ` · ${t('milletvekili')}` : ''}
             </Text>
           ))}
-          <Text style={styles.small}>Meclis seçiminde partin oy alırsa sandalyeler önce başkana, sonra en eski üyelere verilir.</Text>
-          <Pressable accessibilityRole="button" onPress={() => run('leave_party', {}, () => 'Partiden ayrıldın')} style={{ minHeight: 40, justifyContent: 'center' }}>
-            <Text style={{ color: colors.faint, fontSize: 12 }}>Partiden ayrıl</Text>
+          <Text style={styles.small}>{t('Meclis seçiminde partin oy alırsa sandalyeler önce başkana, sonra en eski üyelere verilir.')}</Text>
+          <Pressable accessibilityRole="button" onPress={() => run('leave_party', {}, () => t('Partiden ayrıldın'))} style={{ minHeight: 40, justifyContent: 'center' }}>
+            <Text style={{ color: colors.faint, fontSize: 12 }}>{t('Partiden ayrıl')}</Text>
           </Pressable>
         </Panel>
         <PartyList parties={data.parties} />
@@ -529,7 +531,7 @@ function PartyTab({ data, busy, run, gold }: { data: Politics; busy: boolean; ru
       <View style={{ flex: 1, gap: 8 }}>
         {data.parties.length === 0 ? (
           <Panel>
-            <Text style={styles.muted}>Bu devlette henüz parti yok. İlk partiyi sen kur.</Text>
+            <Text style={styles.muted}>{t('Bu devlette henüz parti yok. İlk partiyi sen kur.')}</Text>
           </Panel>
         ) : null}
         {data.parties.map((p) => (
@@ -540,23 +542,24 @@ function PartyTab({ data, busy, run, gold }: { data: Politics; busy: boolean; ru
                 {p.name}
               </Text>
               <Text style={styles.small} numberOfLines={1}>
-                Başkan {p.leader ?? '—'} · {p.members} üye · {p.seats} sandalye{p.description ? ` · ${p.description}` : ''}
+                {t('Başkan {l} · {m} üye · {s} sandalye', { l: p.leader ?? '—', m: p.members, s: p.seats })}
+                {p.description ? ` · ${p.description}` : ''}
               </Text>
             </View>
-            <GameButton label="Katıl" onPress={() => run('join_party', { p_party: p.id }, () => `${p.name} partisine katıldın`)} disabled={busy} />
+            <GameButton label={t('Katıl')} onPress={() => run('join_party', { p_party: p.id }, () => t('{p} partisine katıldın', { p: p.name }))} disabled={busy} />
           </Panel>
         ))}
       </View>
       <Panel style={{ width: 260 }}>
-        <PanelTitle>Parti kur</PanelTitle>
-        <TextInput accessibilityLabel="Parti adı" value={name} onChangeText={setName} placeholder="Parti adı" placeholderTextColor={colors.faint} maxLength={30} style={styles.input} />
-        <TextInput accessibilityLabel="Kısa açıklama" value={desc} onChangeText={setDesc} placeholder="Kısa açıklama (isteğe bağlı)" placeholderTextColor={colors.faint} maxLength={140} style={styles.input} />
+        <PanelTitle>{t('Parti kur')}</PanelTitle>
+        <TextInput accessibilityLabel={t('Parti adı')} value={name} onChangeText={setName} placeholder={t('Parti adı')} placeholderTextColor={colors.faint} maxLength={30} style={styles.input} />
+        <TextInput accessibilityLabel={t('Kısa açıklama')} value={desc} onChangeText={setDesc} placeholder={t('Kısa açıklama (isteğe bağlı)')} placeholderTextColor={colors.faint} maxLength={140} style={styles.input} />
         <View style={styles.chips}>
           {partyColors.map((c) => (
             <Pressable
               key={c}
               accessibilityRole="radio"
-              accessibilityLabel={`Renk ${c}`}
+              accessibilityLabel={t('Renk {c}', { c })}
               accessibilityState={{ selected: color === c }}
               onPress={() => setColor(c)}
               style={[styles.swatch, { backgroundColor: c }, color === c && { borderColor: colors.text }]}
@@ -565,9 +568,9 @@ function PartyTab({ data, busy, run, gold }: { data: Politics; busy: boolean; ru
         </View>
         <GameButton
           tone="gold"
-          label={`Kur · ${formatGold(data.party_create_gold)} altın`}
+          label={t('Kur · {g} altın', { g: formatGold(data.party_create_gold) })}
           onPress={async () => {
-            if (await run('create_party', { p_name: name, p_color: color, p_description: desc }, () => `${name.trim()} kuruldu`)) {
+            if (await run('create_party', { p_name: name, p_color: color, p_description: desc }, () => t('{f} kuruldu', { f: name.trim() }))) {
               setName('');
               setDesc('');
             }
@@ -582,7 +585,7 @@ function PartyTab({ data, busy, run, gold }: { data: Politics; busy: boolean; ru
 function PartyList({ parties }: { parties: Party[] }) {
   return (
     <Panel style={{ width: 260 }}>
-      <PanelTitle>Devletteki partiler</PanelTitle>
+      <PanelTitle>{t('Devletteki partiler')}</PanelTitle>
       {parties.map((p) => (
         <View key={p.id} style={styles.voteRow}>
           <View style={[styles.dot, { backgroundColor: p.color }]} />
@@ -590,7 +593,7 @@ function PartyList({ parties }: { parties: Party[] }) {
             {p.name}
           </Text>
           <Text style={styles.small}>
-            {p.members} üye · {p.seats} sandalye
+            {t('{m} üye · {s} sandalye', { m: p.members, s: p.seats })}
           </Text>
         </View>
       ))}

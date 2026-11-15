@@ -5,6 +5,7 @@ import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, T
 import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { errorText, useGame } from '@/game/GameProvider';
+import { t, trName } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
@@ -26,10 +27,10 @@ async function labelChannels(keys: string[]): Promise<Channel[]> {
     ar ? supabase.from('armies').select('name').eq('id', ar).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   return keys.map((k) => {
-    if (k === 'world') return { key: k, label: 'Dünya', color: colors.money };
-    if (k.startsWith('state:')) return { key: k, label: (s.data as { name: string } | null)?.name ?? 'Devlet', color: colors.gold };
-    if (k.startsWith('party:')) return { key: k, label: (p.data as { name: string } | null)?.name ?? 'Parti', color: colors.friend };
-    return { key: k, label: (a.data as { name: string } | null)?.name ?? 'Ordu', color: colors.enemy };
+    if (k === 'world') return { key: k, label: t('Dünya'), color: colors.money };
+    if (k.startsWith('state:')) return { key: k, label: trName((s.data as { name: string } | null)?.name ?? t('Devlet')), color: colors.gold };
+    if (k.startsWith('party:')) return { key: k, label: (p.data as { name: string } | null)?.name ?? t('Parti'), color: colors.friend };
+    return { key: k, label: (a.data as { name: string } | null)?.name ?? t('Ordu'), color: colors.enemy };
   });
 }
 
@@ -101,22 +102,22 @@ export default function Sohbet() {
     if (m.player_id === player?.id && !staff) return;
     const buttons: { text: string; style?: 'cancel' | 'destructive'; onPress?: () => void }[] = [];
     if (m.player_id !== player?.id) {
-      buttons.push({ text: 'Şikayet et', onPress: () => call('report_message', { p_message: m.id, p_reason: null }, 'Şikayetin alındı') });
+      buttons.push({ text: t('Şikayet et'), onPress: () => call('report_message', { p_message: m.id, p_reason: null }, t('Şikayetin alındı')) });
     }
     if (staff) {
-      buttons.push({ text: 'Mesajı sil', style: 'destructive', onPress: () => call('mod_delete_message', { p_message: m.id }, 'Mesaj silindi') });
+      buttons.push({ text: t('Mesajı sil'), style: 'destructive', onPress: () => call('mod_delete_message', { p_message: m.id }, t('Mesaj silindi')) });
       if (m.player_id !== player?.id) {
-        buttons.push({ text: '1 saat sustur', onPress: () => call('mod_mute', { p_nickname: m.nickname, p_minutes: 60, p_reason: 'sohbet' }, `${m.nickname} 1 saat susturuldu`) });
-        buttons.push({ text: '24 saat sustur', onPress: () => call('mod_mute', { p_nickname: m.nickname, p_minutes: 1440, p_reason: 'sohbet' }, `${m.nickname} 24 saat susturuldu`) });
+        buttons.push({ text: t('1 saat sustur'), onPress: () => call('mod_mute', { p_nickname: m.nickname, p_minutes: 60, p_reason: 'sohbet' }, t('{n} 1 saat susturuldu', { n: m.nickname })) });
+        buttons.push({ text: t('24 saat sustur'), onPress: () => call('mod_mute', { p_nickname: m.nickname, p_minutes: 1440, p_reason: 'sohbet' }, t('{n} 24 saat susturuldu', { n: m.nickname })) });
       }
     }
-    buttons.push({ text: 'Vazgeç', style: 'cancel' });
+    buttons.push({ text: t('Vazgeç'), style: 'cancel' });
     Alert.alert(m.nickname, m.body, buttons);
   }
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen section="sohbet" title="Sohbet" subtitle={cur ? `${cur.label} kanalı` : 'Dünya kanalı'} scroll={false}>
+      <Screen section="sohbet" title={t('Sohbet')} subtitle={cur ? t('{c} kanalı', { c: cur.label }) : t('Dünya kanalı')} scroll={false}>
         <KeyboardAvoidingView behavior="height" style={styles.cols}>
           <View style={{ width: 160, gap: 6 }}>
             {channels.map((c) => (
@@ -131,7 +132,7 @@ export default function Sohbet() {
                 </Text>
               </Pressable>
             ))}
-            <Text style={styles.small}>Partine, orduna ya da devletine katıldıkça yeni kanallar açılır. Uygunsuz mesaja uzun basıp şikayet et.</Text>
+            <Text style={styles.small}>{t('Partine, orduna ya da devletine katıldıkça yeni kanallar açılır. Uygunsuz mesaja uzun basıp şikayet et.')}</Text>
           </View>
 
           <View style={styles.chat}>
@@ -140,7 +141,7 @@ export default function Sohbet() {
               style={{ flex: 1 }}
               contentContainerStyle={{ padding: 10, gap: 6 }}
               onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}>
-              {messages.length === 0 ? <Text style={styles.small}>Henüz mesaj yok. İlk mesajı sen yaz.</Text> : null}
+              {messages.length === 0 ? <Text style={styles.small}>{t('Henüz mesaj yok. İlk mesajı sen yaz.')}</Text> : null}
               {messages.map((m) => {
                 const mine = m.player_id === player.id;
                 return (
@@ -157,18 +158,18 @@ export default function Sohbet() {
             </ScrollView>
             <View style={styles.inputRow}>
               <TextInput
-                accessibilityLabel="Mesaj"
+                accessibilityLabel={t('Mesaj')}
                 value={text}
                 onChangeText={setText}
-                placeholder="Mesaj yaz…"
+                placeholder={t('Mesaj yaz…')}
                 placeholderTextColor={colors.faint}
                 maxLength={300}
                 onSubmitEditing={send}
                 returnKeyType="send"
                 style={styles.input}
               />
-              <Pressable accessibilityRole="button" accessibilityLabel="Gönder" disabled={busy || !text.trim()} onPress={send} style={[styles.send, (busy || !text.trim()) && { opacity: 0.5 }]}>
-                <Text style={styles.sendText}>Gönder</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel={t('Gönder')} disabled={busy || !text.trim()} onPress={send} style={[styles.send, (busy || !text.trim()) && { opacity: 0.5 }]}>
+                <Text style={styles.sendText}>{t('Gönder')}</Text>
               </Pressable>
             </View>
           </View>

@@ -9,6 +9,7 @@ import { errorText, isPremium, useGame } from '@/game/GameProvider';
 import { humanDuration, perkQuote } from '@/game/perkQuote';
 import { perkNames, type PerkTraining } from '@/game/types';
 import { formatDuration, useNow } from '@/game/useNow';
+import { t } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
@@ -42,7 +43,7 @@ export default function Perkler() {
       setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
       return;
     }
-    setToast({ id: Date.now(), text: `${perkNames[p]} eğitimi başladı`, tone: 'reward' });
+    setToast({ id: Date.now(), text: t('{p} eğitimi başladı', { p: perkNames[p] }), tone: 'reward' });
     await refresh();
   }
 
@@ -54,13 +55,13 @@ export default function Perkler() {
       setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
       return;
     }
-    setToast({ id: Date.now(), text: `Eğitim tamamlandı · −${formatGold(Number(data))} altın`, tone: 'reward' });
+    setToast({ id: Date.now(), text: t('Eğitim tamamlandı · −{g} altın', { g: formatGold(Number(data)) }), tone: 'reward' });
     await refresh();
   }
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen section="perkler" title="Perkler" subtitle={`Eğitim endeksi ${edu}${premium ? ' · premium ×2 hız' : ''}`}>
+      <Screen section="perkler" title={t('Perkler')} subtitle={t('Eğitim endeksi {e}', { e: edu }) + (premium ? t(' · premium ×2 hız') : '')}>
         <View style={styles.cols}>
           {(['strength', 'education', 'endurance'] as const).map((p) => {
             const level = player[p];
@@ -73,32 +74,32 @@ export default function Perkler() {
                   <Text style={styles.name}>{perkNames[p]}</Text>
                   <Text style={styles.level}>{level}</Text>
                 </View>
-                <Text style={styles.muted}>{descriptions[p]}</Text>
+                <Text style={styles.muted}>{t(descriptions[p])}</Text>
                 <View style={{ flex: 1 }} />
                 {training && perk ? (
                   left > 0 ? (
                     <View style={styles.training}>
                       <View style={styles.rowBetween}>
-                        <Text style={[styles.bold, { color: colors.xp }]}>Eğitimde → {perk.target_level}</Text>
+                        <Text style={[styles.bold, { color: colors.xp }]}>{t('Eğitimde → {n}', { n: perk.target_level })}</Text>
                         <Text style={styles.timer}>{formatDuration(left)}</Text>
                       </View>
                       <ProgressBar value={1 - left / total} color={colors.xp} height={10} />
-                      <GameButton tone="gold" label={`Altınla bitir · ${formatGold(rushCost)} altın`} onPress={rush} disabled={busy} />
+                      <GameButton tone="gold" label={t('Altınla bitir · {g} altın', { g: formatGold(rushCost) })} onPress={rush} disabled={busy} />
                     </View>
                   ) : (
-                    <GameButton tone="xp" label={`Eğitim bitti · ${perk.target_level}. seviyeyi al`} onPress={refresh} disabled={busy} />
+                    <GameButton tone="xp" label={t('Eğitim bitti · {n}. seviyeyi al', { n: perk.target_level })} onPress={refresh} disabled={busy} />
                   )
                 ) : (
                   <>
                     <GameButton
                       tone="friend"
-                      label={`Para · ${humanDuration(money.seconds)} · ${formatAmount(money.money)}`}
+                      label={t('Para · {d} · {m}', { d: humanDuration(money.seconds), m: formatAmount(money.money) })}
                       onPress={() => start(p, 'money')}
                       disabled={busy || !!perk}
                     />
                     <GameButton
                       tone="gold"
-                      label={`Altın · ${humanDuration(gold.seconds)} · ${formatGold(gold.gold)} altın`}
+                      label={t('Altın · {d} · {g} altın', { d: humanDuration(gold.seconds), g: formatGold(gold.gold) })}
                       onPress={() => start(p, 'gold')}
                       disabled={busy || !!perk}
                     />
@@ -108,7 +109,7 @@ export default function Perkler() {
             );
           })}
         </View>
-        {perk ? <Text style={styles.muted}>Aynı anda tek perk eğitilir. Bitince ya da altınla bitirince yenisini başlatabilirsin.</Text> : null}
+        {perk ? <Text style={styles.muted}>{t('Aynı anda tek perk eğitilir. Bitince ya da altınla bitirince yenisini başlatabilirsin.')}</Text> : null}
       </Screen>
       <Toast msg={toast} onDone={clearToast} />
     </View>

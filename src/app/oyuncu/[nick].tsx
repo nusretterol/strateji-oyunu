@@ -6,6 +6,7 @@ import { Screen } from '@/components/Screen';
 import { Panel, PanelTitle } from '@/components/ui';
 import { formatGold } from '@/game/format';
 import { supabase } from '@/lib/supabase';
+import { getLang, t, trName } from '@/i18n';
 import { colors } from '@/theme';
 
 type Profile = {
@@ -38,46 +39,46 @@ export default function OyuncuProfili() {
   }, [nick]);
 
   return (
-    <Screen section="sohbet" title={nick ?? 'Oyuncu'} subtitle="Oyuncu profili">
+    <Screen section="sohbet" title={nick ?? t('Oyuncu')} subtitle={t('Oyuncu profili')}>
       {p === undefined ? (
         <ActivityIndicator color={colors.money} />
       ) : p === null ? (
         <Panel>
-          <Text style={styles.muted}>Oyuncu bulunamadı.</Text>
+          <Text style={styles.muted}>{t('Oyuncu bulunamadı.')}</Text>
         </Panel>
       ) : (
         <View style={styles.cols}>
           <Panel style={{ width: 240 }}>
             <Text style={styles.title}>{p.nickname}</Text>
             <Text style={styles.muted}>
-              Seviye {p.level} · {new Date(p.created_at).toLocaleDateString('tr-TR')} tarihinden beri
+              {t('Seviye {l} · {d} tarihinden beri', { l: p.level, d: new Date(p.created_at).toLocaleDateString(getLang() === 'en' ? 'en-GB' : 'tr-TR') })}
             </Text>
             <View style={styles.stats}>
-              <Stat label="Güç" value={p.strength} />
-              <Stat label="Eğitim" value={p.education} />
-              <Stat label="Dayanık." value={p.endurance} />
+              <Stat label={t('Güç')} value={p.strength} />
+              <Stat label={t('Eğitim')} value={p.education} />
+              <Stat label={t('Dayanık.')} value={p.endurance} />
             </View>
-            <Row label="Toplam savaş hasarı" value={formatGold(p.war_damage)} color={colors.enemy} />
-            <Row label="Fabrika" value={String(p.factories)} />
-            {p.workplace ? <Row label="İşyeri" value={p.workplace} /> : null}
+            <Row label={t('Toplam savaş hasarı')} value={formatGold(p.war_damage)} color={colors.enemy} />
+            <Row label={t('Fabrika')} value={String(p.factories)} />
+            {p.workplace ? <Row label={t('İşyeri')} value={trName(p.workplace)} /> : null}
           </Panel>
           <Panel style={{ flex: 1 }}>
-            <PanelTitle>Siyaset ve ordu</PanelTitle>
-            <Row label="İkamet" value={p.residence} />
-            <Row label="Bulunduğu il" value={p.location} />
+            <PanelTitle>{t('Siyaset ve ordu')}</PanelTitle>
+            <Row label={t('İkamet')} value={p.residence} />
+            <Row label={t('Bulunduğu il')} value={p.location} />
             <Row
-              label="Devlet"
-              value={p.state ? `${p.state.name}${p.state.is_president ? ' · Başkan' : ''}` : 'Devletsiz'}
+              label={t('Devlet')}
+              value={p.state ? `${trName(p.state.name)}${p.state.is_president ? ` · ${t('Başkan')}` : ''}` : t('Devletsiz')}
               color={p.state?.color}
             />
             <Row
-              label="Parti"
-              value={p.party ? `${p.party.name}${p.party.is_leader ? ' · Genel başkan' : ''}${p.deputy ? ' · Milletvekili' : ''}` : 'Partisiz'}
+              label={t('Parti')}
+              value={p.party ? `${p.party.name}${p.party.is_leader ? ` · ${t('Genel başkan')}` : ''}${p.deputy ? ` · ${t('Milletvekili')}` : ''}` : t('Partisiz')}
               color={p.party?.color}
             />
-            <Row label="Ordu" value={p.army ? `${p.army.name}${p.army.is_commander ? ' · Komutan' : ''}` : 'Yok'} />
+            <Row label={t('Ordu')} value={p.army ? `${p.army.name}${p.army.is_commander ? ` · ${t('Komutan')}` : ''}` : t('Yok')} />
             <Pressable accessibilityRole="button" onPress={() => router.back()} style={{ minHeight: 44, justifyContent: 'center' }}>
-              <Text style={{ color: colors.money, fontWeight: '800' }}>‹ Geri</Text>
+              <Text style={{ color: colors.money, fontWeight: '800' }}>‹ {t('Geri')}</Text>
             </Pressable>
           </Panel>
         </View>

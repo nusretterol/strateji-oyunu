@@ -1,3 +1,5 @@
+import { t } from '@/i18n';
+
 // Veritabanındaki public.players satırının istemcideki karşılığı (get_me() dönüşü).
 export type Player = {
   id: string;
@@ -33,16 +35,16 @@ export type PerkTraining = {
 
 export type Region = { id: number; name: string; is_starter: boolean; health_index: number; education_index: number };
 
-export const perkNames: Record<PerkTraining['perk'], string> = {
+export const perkNames: Record<PerkTraining['perk'], string> = translated({
   strength: 'Güç',
   education: 'Eğitim',
   endurance: 'Dayanıklılık',
-};
+});
 
 export type ResourceKey = 'gold' | 'oil' | 'ore' | 'uranium' | 'diamonds' | WeaponKey;
 export type WeaponKey = 'tanks' | 'aircraft' | 'missiles';
 
-export const resourceNames: Record<ResourceKey, string> = {
+export const resourceNames: Record<ResourceKey, string> = translated({
   gold: 'Altın',
   oil: 'Petrol',
   ore: 'Cevher',
@@ -51,9 +53,9 @@ export const resourceNames: Record<ResourceKey, string> = {
   tanks: 'Tank',
   aircraft: 'Uçak',
   missiles: 'Füze',
-};
+});
 
-export const resourceUnits: Record<ResourceKey, string> = {
+export const resourceUnits: Record<ResourceKey, string> = translated({
   gold: 'altın',
   oil: 'varil',
   ore: 'ton',
@@ -62,7 +64,7 @@ export const resourceUnits: Record<ResourceKey, string> = {
   tanks: 'adet',
   aircraft: 'adet',
   missiles: 'adet',
-};
+});
 
 // economy_overview() dönüşü
 export type RegionResource = { key: ResourceKey; name: string; unit_value: number; idx: number; reserve: number; reserve_max: number };
@@ -152,3 +154,8 @@ export type WarsOverview = {
   active: WarRow[];
   recent: FinishedWar[];
 };
+
+// Ad haritaları okunurken geçerli dile çevrilir (Türkçe değer kaynak metindir).
+function translated<T extends Record<string, string>>(base: T): T {
+  return new Proxy(base, { get: (o, k) => (typeof k === 'string' && k in o ? t(o[k as keyof T]) : undefined) }) as T;
+}

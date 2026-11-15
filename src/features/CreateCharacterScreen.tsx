@@ -6,6 +6,7 @@ import { Field } from '@/features/LoginScreen';
 import { passwordProblem } from '@/features/SetPasswordScreen';
 import { errorText, useGame } from '@/game/GameProvider';
 import type { Region } from '@/game/types';
+import { t } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
@@ -42,7 +43,7 @@ export function CreateCharacterScreen() {
     setError(null);
     const name = nickname.trim();
     if (!/^[A-Za-z0-9_çğıöşüÇĞİÖŞÜ]{3,20}$/.test(name)) {
-      setError('Kullanıcı adı 3–20 karakter olmalı; harf, rakam ve alt çizgi kullanabilirsin.');
+      setError(t('Kullanıcı adı 3–20 karakter olmalı; harf, rakam ve alt çizgi kullanabilirsin.'));
       return;
     }
     const pw = passwordProblem(password, again);
@@ -51,14 +52,14 @@ export function CreateCharacterScreen() {
       return;
     }
     if (!selected) {
-      setError('Bir vatan seç.');
+      setError(t('Bir vatan seç.'));
       return;
     }
     setBusy(true);
     const { data: free } = await supabase.rpc('username_available', { p_username: name });
     if (free === false) {
       setBusy(false);
-      setError('Bu kullanıcı adı alınmış.');
+      setError(t('Bu kullanıcı adı alınmış.'));
       return;
     }
     // Önce şifre: böylece hesap her cihazdan kullanıcı adı + şifreyle açılabilir.
@@ -71,7 +72,7 @@ export function CreateCharacterScreen() {
     const { error: e } = await supabase.rpc('create_player', { p_nickname: name, p_home_region: selected });
     setBusy(false);
     if (e) {
-      setError(/nickname/.test(e.message) ? 'Bu kullanıcı adı alınmış.' : errorText(e));
+      setError(/nickname/.test(e.message) ? t('Bu kullanıcı adı alınmış.') : errorText(e));
       return;
     }
     await refresh();
@@ -81,20 +82,20 @@ export function CreateCharacterScreen() {
   return (
     <View style={styles.wrap}>
       <View style={styles.left}>
-        <Text style={styles.step}>ADIM 1 / 5</Text>
-        <Text style={styles.hero}>Hesabını oluştur</Text>
-        <Text style={styles.sub}>Kullanıcı adın ve şifrenle her cihazdan giriş yapacaksın. Vatanını savunurken ek hasar alırsın.</Text>
-        <Field label="Kullanıcı adın (oyunda görünen ad)" value={nickname} onChange={setNickname} autoComplete="username" />
-        <Field label="Şifre (en az 8 karakter, harf ve rakam)" value={password} onChange={setPassword} secure autoComplete="new-password" />
-        <Field label="Şifre tekrar" value={again} onChange={setAgain} secure autoComplete="new-password" />
+        <Text style={styles.step}>{t('ADIM 1 / 5')}</Text>
+        <Text style={styles.hero}>{t('Hesabını oluştur')}</Text>
+        <Text style={styles.sub}>{t('Kullanıcı adın ve şifrenle her cihazdan giriş yapacaksın. Vatanını savunurken ek hasar verirsin.')}</Text>
+        <Field label={t('Kullanıcı adın (oyunda görünen ad)')} value={nickname} onChange={setNickname} autoComplete="username" />
+        <Field label={t('Şifre (en az 8 karakter, harf ve rakam)')} value={password} onChange={setPassword} secure autoComplete="new-password" />
+        <Field label={t('Şifre tekrar')} value={again} onChange={setAgain} secure autoComplete="new-password" />
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <GameButton
-          label={busy ? 'Oluşturuluyor…' : chosen ? `${chosen.name}'da başla` : 'Vatan seç'}
+          label={busy ? t('Oluşturuluyor…') : chosen ? t('{r} ile başla', { r: chosen.name }) : t('Vatan seç')}
           onPress={create}
           disabled={busy || !selected}
         />
         <Pressable accessibilityRole="button" onPress={signOut} style={{ minHeight: 44, justifyContent: 'center' }}>
-          <Text style={{ color: colors.faint, fontSize: 12 }}>Farklı e-postayla gir</Text>
+          <Text style={{ color: colors.faint, fontSize: 12 }}>{t('Farklı e-postayla gir')}</Text>
         </Pressable>
       </View>
       <View style={styles.grid}>
@@ -108,9 +109,9 @@ export function CreateCharacterScreen() {
               onPress={() => setSelected(r.id)}
               style={[styles.city, on && styles.cityOn]}>
               <Text style={styles.cityName}>{r.name}</Text>
-              <Text style={styles.cityBlurb}>{blurbs[r.name] ?? ''}</Text>
+              <Text style={styles.cityBlurb}>{blurbs[r.name] ? t(blurbs[r.name]) : ''}</Text>
               <Text style={styles.cityMeta}>
-                Sağlık {r.health_index} · Eğitim {r.education_index}
+                {t('Sağlık {h} · Eğitim {e}', { h: r.health_index, e: r.education_index })}
               </Text>
             </Pressable>
           );

@@ -10,6 +10,7 @@ import { errorText, useGame } from '@/game/GameProvider';
 import { resourceNames, resourceUnits, type Economy, type FactoryRow, type MyFactory, type ResourceKey } from '@/game/types';
 import { resourceColors } from '@/game/resourceColors';
 import { MarketTab } from '@/features/MarketTab';
+import { t, trName } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors, radius } from '@/theme';
 
@@ -24,8 +25,8 @@ const tabs: { key: Tab; label: string }[] = [
 
 function wageText(f: { resource: ResourceKey; per10_wage: number }) {
   return f.resource === 'gold'
-    ? `+${formatGold(f.per10_wage)} altın`
-    : `+${formatAmount(f.per10_wage)} para`;
+    ? `+${formatGold(f.per10_wage)} ${t('altın')}`
+    : `+${formatAmount(f.per10_wage)} ${t('para')}`;
 }
 
 export default function Ekonomi() {
@@ -70,16 +71,16 @@ export default function Ekonomi() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen section="pazar" title="Ekonomi" subtitle={eco ? `${eco.region.name} · fabrikalar ve kaynaklar` : 'Fabrikalar ve kaynaklar'}>
+      <Screen section="pazar" title={t('Ekonomi')} subtitle={eco ? `${eco.region.name} · ${t('fabrikalar ve kaynaklar')}` : t('Fabrikalar ve kaynaklar')}>
         <View style={styles.tabs} accessibilityRole="tablist">
-          {tabs.map((t) => (
+          {tabs.map((tb) => (
             <Pressable
-              key={t.key}
+              key={tb.key}
               accessibilityRole="tab"
-              accessibilityState={{ selected: tab === t.key }}
-              onPress={() => setTab(t.key)}
-              style={[styles.tab, tab === t.key && styles.tabActive]}>
-              <Text style={[styles.tabText, tab === t.key && { color: colors.shop }]}>{t.label}</Text>
+              accessibilityState={{ selected: tab === tb.key }}
+              onPress={() => setTab(tb.key)}
+              style={[styles.tab, tab === tb.key && styles.tabActive]}>
+              <Text style={[styles.tabText, tab === tb.key && { color: colors.shop }]}>{t(tb.label)}</Text>
             </Pressable>
           ))}
         </View>
@@ -89,7 +90,7 @@ export default function Ekonomi() {
         ) : !eco ? (
           <ActivityIndicator color={colors.shop} style={{ marginTop: 30 }} />
         ) : tab === 'fabrikalar' ? (
-          <RegionTab eco={eco} busy={busy} onJoin={(f) => act('join_factory', { p_factory: f.id }, () => `${f.name} fabrikasında işe girdin`)} />
+          <RegionTab eco={eco} busy={busy} onJoin={(f) => act('join_factory', { p_factory: f.id }, () => t('{f} fabrikasında işe girdin', { f: trName(f.name) }))} />
         ) : tab === 'benim' ? (
           <MyTab eco={eco} busy={busy} act={act} />
         ) : (
@@ -105,13 +106,13 @@ function RegionTab({ eco, busy, onJoin }: { eco: Economy; busy: boolean; onJoin:
   return (
     <View style={styles.cols}>
       <Panel style={{ width: 230 }}>
-        <PanelTitle>Bölge kaynakları</PanelTitle>
-        <Text style={styles.muted}>Rezerv her gün dolar. Endeks yüksekse üretim yüksek.</Text>
+        <PanelTitle>{t('Bölge kaynakları')}</PanelTitle>
+        <Text style={styles.muted}>{t('Rezerv her gün dolar. Endeks yüksekse üretim yüksek.')}</Text>
         {eco.resources.map((r) => (
           <View key={r.key} style={{ gap: 3, opacity: r.idx > 0 ? 1 : 0.45 }}>
             <View style={styles.rowBetween}>
-              <Text style={[styles.bold, { color: resourceColors[r.key] }]}>{r.name}</Text>
-              <Text style={styles.muted}>{r.idx > 0 ? `Endeks ${r.idx}` : 'Yok'}</Text>
+              <Text style={[styles.bold, { color: resourceColors[r.key] }]}>{resourceNames[r.key]}</Text>
+              <Text style={styles.muted}>{r.idx > 0 ? t('Endeks {n}', { n: r.idx }) : t('Yok')}</Text>
             </View>
             {r.idx > 0 ? (
               <>
@@ -123,13 +124,13 @@ function RegionTab({ eco, busy, onJoin }: { eco: Economy; busy: boolean; onJoin:
             ) : null}
           </View>
         ))}
-        <Text style={styles.small}>Devlet vergisi: üretimin %{eco.tax_pct}</Text>
+        <Text style={styles.small}>{t('Devlet vergisi: üretimin %{n}', { n: eco.tax_pct })}</Text>
       </Panel>
 
       <View style={{ flex: 1, gap: 8 }}>
         {eco.factories.length === 0 ? (
           <Panel>
-            <Text style={styles.muted}>Bu bölgede fabrika yok.</Text>
+            <Text style={styles.muted}>{t('Bu bölgede fabrika yok.')}</Text>
           </Panel>
         ) : null}
         {eco.factories.map((f) => {
@@ -139,22 +140,22 @@ function RegionTab({ eco, busy, onJoin }: { eco: Economy; busy: boolean; onJoin:
               <View style={[styles.resDot, { backgroundColor: resourceColors[f.resource] }]} />
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={styles.bold} numberOfLines={1}>
-                  {f.name}
+                  {trName(f.name)}
                 </Text>
                 <Text style={styles.small} numberOfLines={1}>
-                  {resourceNames[f.resource]} · Sv {f.level} · {f.is_state ? 'Devlet' : f.owner ?? '—'} · {f.workers} işçi · maaş %{f.wage_pct}
+                  {t('{r} · Sv {l} · {o} · {w} işçi · maaş %{p}', { r: resourceNames[f.resource], l: f.level, o: f.is_state ? t('Devlet') : f.owner ?? '—', w: f.workers, p: f.wage_pct })}
                 </Text>
               </View>
               <View style={{ alignItems: 'flex-end', marginRight: 8 }}>
                 <Text style={[styles.bold, { color: f.resource === 'gold' ? colors.gold : colors.money }]}>{wageText(f)}</Text>
-                <Text style={styles.small}>10 enerji başına</Text>
+                <Text style={styles.small}>{t('10 enerji başına')}</Text>
               </View>
               {employed ? (
                 <View style={styles.employed}>
-                  <Text style={{ color: colors.friend, fontWeight: '800', fontSize: 12 }}>İşyerin</Text>
+                  <Text style={{ color: colors.friend, fontWeight: '800', fontSize: 12 }}>{t('İşyerin')}</Text>
                 </View>
               ) : (
-                <GameButton label="İşe gir" onPress={() => onJoin(f)} disabled={busy} style={{ minWidth: 92 }} />
+                <GameButton label={t('İşe gir')} onPress={() => onJoin(f)} disabled={busy} style={{ minWidth: 92 }} />
               )}
             </Panel>
           );
@@ -167,11 +168,11 @@ function RegionTab({ eco, busy, onJoin }: { eco: Economy; busy: boolean; onJoin:
 function WageStepper({ value, onChange, max }: { value: number; onChange: (v: number) => void; max: number }) {
   return (
     <View style={styles.stepper}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Maaşı azalt" onPress={() => onChange(Math.max(0, value - 5))} style={styles.stepBtn}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Maaşı azalt')} onPress={() => onChange(Math.max(0, value - 5))} style={styles.stepBtn}>
         <Text style={styles.stepText}>−</Text>
       </Pressable>
       <Text style={[styles.bold, { minWidth: 48, textAlign: 'center' }]}>%{value}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Maaşı artır" onPress={() => onChange(Math.min(max, value + 5))} style={styles.stepBtn}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Maaşı artır')} onPress={() => onChange(Math.min(max, value + 5))} style={styles.stepBtn}>
         <Text style={styles.stepText}>+</Text>
       </Pressable>
     </View>
@@ -197,15 +198,15 @@ function MyTab({ eco, busy, act }: { eco: Economy; busy: boolean; act: Act }) {
 
   async function build() {
     if (!resource) return;
-    const ok = await act('build_factory', { p_resource: resource, p_name: finalName, p_wage_pct: wage }, () => `${finalName} kuruldu`);
+    const ok = await act('build_factory', { p_resource: resource, p_name: finalName, p_wage_pct: wage }, () => t('{f} kuruldu', { f: finalName }));
     if (ok) setName('');
   }
 
   return (
     <View style={styles.cols}>
       <Panel style={{ width: 290 }}>
-        <PanelTitle>Fabrika kur · {eco.region.name}</PanelTitle>
-        <Text style={styles.muted}>Kaynak seç</Text>
+        <PanelTitle>{t('Fabrika kur · {r}', { r: eco.region.name })}</PanelTitle>
+        <Text style={styles.muted}>{t('Kaynak seç')}</Text>
         <View style={styles.chips}>
           {available.map((r) => (
             <Pressable
@@ -215,13 +216,13 @@ function MyTab({ eco, busy, act }: { eco: Economy; busy: boolean; act: Act }) {
               onPress={() => setResource(r.key)}
               style={[styles.chip, resource === r.key && { borderColor: resourceColors[r.key], backgroundColor: colors.panelAlt }]}>
               <Text style={[styles.chipText, { color: resource === r.key ? resourceColors[r.key] : colors.muted }]}>
-                {r.name} · {r.idx}
+                {resourceNames[r.key]} · {r.idx}
               </Text>
             </Pressable>
           ))}
         </View>
         <TextInput
-          accessibilityLabel="Fabrika adı"
+          accessibilityLabel={t('Fabrika adı')}
           value={name}
           onChangeText={setName}
           placeholder={defaultName}
@@ -230,15 +231,15 @@ function MyTab({ eco, busy, act }: { eco: Economy; busy: boolean; act: Act }) {
           style={styles.input}
         />
         <View style={styles.rowBetween}>
-          <Text style={styles.muted}>İşçi maaşı (üretimden pay)</Text>
+          <Text style={styles.muted}>{t('İşçi maaşı (üretimden pay)')}</Text>
           <WageStepper value={wage} onChange={setWage} max={maxWage} />
         </View>
         <Text style={styles.small}>
-          Kalan %{maxWage - wage} sana kalır, %{eco.tax_pct} devlete gider. Yüksek maaş daha çok işçi çeker.
+          {t('Kalan %{a} sana kalır, %{b} devlete gider. Yüksek maaş daha çok işçi çeker.', { a: maxWage - wage, b: eco.tax_pct })}
         </Text>
         <GameButton
           tone="gold"
-          label={`Kur · ${formatAmount(buildMoney)} para + ${buildGold} altın`}
+          label={t('Kur · {m} para + {g} altın', { m: formatAmount(buildMoney), g: buildGold })}
           onPress={build}
           disabled={busy || !resource || !canAfford}
         />
@@ -247,15 +248,15 @@ function MyTab({ eco, busy, act }: { eco: Economy; busy: boolean; act: Act }) {
       <View style={{ flex: 1, gap: 8 }}>
         {eco.my_factories.length === 0 ? (
           <Panel>
-            <Text style={styles.bold}>Henüz fabrikan yok.</Text>
+            <Text style={styles.bold}>{t('Henüz fabrikan yok.')}</Text>
             <Text style={styles.muted}>
-              Fabrika kurduğunda içinde çalışan herkesin üretiminden payını alırsın. Kaynaklar deponda birikir, Pazar sekmesinde satarsın.
+              {t('Fabrika kurduğunda içinde çalışan herkesin üretiminden payını alırsın. Kaynaklar deponda birikir, Pazar sekmesinde satarsın.')}
             </Text>
           </Panel>
         ) : null}
         {eco.my_factories.length > 0 ? (
           <Text style={styles.muted}>
-            Fabrika yalnızca içinde biri çalışınca üretir. Kendin çalışırsan hem maaşını hem sahip payını alırsın; başka oyuncuları çekmek için maaşı yüksek tut.
+            {t('Fabrika yalnızca içinde biri çalışınca üretir. Kendin çalışırsan hem maaşını hem sahip payını alırsın; başka oyuncuları çekmek için maaşı yüksek tut.')}
           </Text>
         ) : null}
         {eco.my_factories.map((f) => (
@@ -302,35 +303,35 @@ function OwnFactory({
           {f.name}
         </Text>
         <Text style={styles.small}>
-          {resourceNames[f.resource]} · {f.region} · Sv {f.level} · {f.workers} işçi
+          {t('{r} · {g} · Sv {l} · {w} işçi', { r: resourceNames[f.resource], g: f.region, l: f.level, w: f.workers })}
         </Text>
         {employed ? (
-          <Text style={{ color: colors.friend, fontSize: 11, fontWeight: '800' }}>Burada çalışıyorsun</Text>
+          <Text style={{ color: colors.friend, fontSize: 11, fontWeight: '800' }}>{t('Burada çalışıyorsun')}</Text>
         ) : here ? (
           <Pressable
             accessibilityRole="button"
             disabled={busy}
-            onPress={() => act('join_factory', { p_factory: f.id }, () => `${f.name} fabrikasında çalışıyorsun`)}
+            onPress={() => act('join_factory', { p_factory: f.id }, () => t('{f} fabrikasında çalışıyorsun', { f: f.name }))}
             style={{ minHeight: 32, justifyContent: 'center' }}>
-            <Text style={{ color: colors.friend, fontSize: 12, fontWeight: '800' }}>Burada çalış ›</Text>
+            <Text style={{ color: colors.friend, fontSize: 12, fontWeight: '800' }}>{t('Burada çalış ›')}</Text>
           </Pressable>
         ) : (
-          <Text style={styles.small}>Çalışmak için {f.region}'a git</Text>
+          <Text style={styles.small}>{t('Çalışmak için {r} iline git', { r: f.region })}</Text>
         )}
       </View>
       <WageStepper value={wage} onChange={setWage} max={maxWage} />
       {wage !== f.wage_pct ? (
         <GameButton
           tone="xp"
-          label="Kaydet"
-          onPress={() => act('set_factory_wage', { p_factory: f.id, p_wage_pct: wage }, () => `Maaş %${wage} oldu`)}
+          label={t('Kaydet')}
+          onPress={() => act('set_factory_wage', { p_factory: f.id, p_wage_pct: wage }, () => t('Maaş %{w} oldu', { w: wage }))}
           disabled={busy}
         />
       ) : (
         <GameButton
           tone="gold"
-          label={`Sv ${f.level + 1} · ${formatAmount(upMoney)} + ${formatGold(upGold)} altın`}
-          onPress={() => act('upgrade_factory', { p_factory: f.id }, (lv) => `${f.name} ${lv}. seviyeye çıktı`)}
+          label={t('Sv {l} · {m} + {g} altın', { l: f.level + 1, m: formatAmount(upMoney), g: formatGold(upGold) })}
+          onPress={() => act('upgrade_factory', { p_factory: f.id }, (lv) => t('{f} {l}. seviyeye çıktı', { f: f.name, l: String(lv) }))}
           disabled={busy || !canUpgrade}
         />
       )}
@@ -343,9 +344,9 @@ function StorageTab({ eco }: { eco: Economy }) {
   return (
     <View style={styles.cols}>
       <Panel style={{ flex: 1 }}>
-        <PanelTitle>Depo</PanelTitle>
+        <PanelTitle>{t('Depo')}</PanelTitle>
         {eco.storage.length === 0 ? (
-          <Text style={styles.muted}>Deponda kaynak yok. Fabrika kurduğunda üretimdeki payın ya da pazardan aldıkların buraya gelir.</Text>
+          <Text style={styles.muted}>{t('Deponda kaynak yok. Fabrika kurduğunda üretimdeki payın ya da pazardan aldıkların buraya gelir.')}</Text>
         ) : (
           eco.storage.map((s) => (
             <View key={s.resource} style={[styles.rowBetween, styles.storageRow]}>
@@ -357,7 +358,7 @@ function StorageTab({ eco }: { eco: Economy }) {
                 {formatAmount(s.amount)} {resourceUnits[s.resource]}
               </Text>
               <Text style={styles.muted}>
-                {value(s.resource) > 0 ? `≈ ${formatAmount(Math.floor(s.amount * value(s.resource)))} para` : 'Savaşta kullanılır'}
+                {value(s.resource) > 0 ? `≈ ${formatAmount(Math.floor(s.amount * value(s.resource)))} ${t('para')}` : t('Savaşta kullanılır')}
               </Text>
             </View>
           ))

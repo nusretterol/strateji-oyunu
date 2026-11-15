@@ -10,6 +10,7 @@ import { formatAmount, formatGold } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { perkNames, resourceNames, resourceUnits, type ResourceKey } from '@/game/types';
 import { formatDuration, useNow } from '@/game/useNow';
+import { setLang, t, useLang } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
@@ -78,7 +79,7 @@ export default function AnaUs() {
       return;
     }
     const r = data as { wage_money: number; wage_gold: number; xp: number };
-    const pay = Number(r.wage_gold) > 0 ? `+${formatGold(r.wage_gold)} altın` : `+${formatAmount(r.wage_money)} para`;
+    const pay = Number(r.wage_gold) > 0 ? `+${formatGold(r.wage_gold)} ${t('altın')}` : `+${formatAmount(r.wage_money)} ${t('para')}`;
     setToast({ id: Date.now(), text: `${pay} · +${r.xp} XP`, tone: 'reward' });
     await Promise.all([refresh(), loadQuests()]);
   }
@@ -91,7 +92,7 @@ export default function AnaUs() {
       setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
       return;
     }
-    setToast({ id: Date.now(), text: `Perk tamamlandı · −${data} altın`, tone: 'reward' });
+    setToast({ id: Date.now(), text: t('Perk tamamlandı · −{g} altın', { g: formatGold(Number(data)) }), tone: 'reward' });
     await refresh();
   }
 
@@ -101,27 +102,28 @@ export default function AnaUs() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen section="index" title="Ana üs" subtitle={region ? `${region.name} · Türkiye` : ''}>
+      <Screen section="index" title={t('Ana üs')} subtitle={region ? region.name : ''}>
         <View style={styles.cols}>
           <Panel style={{ width: 210 }}>
             <Text style={styles.name}>{player.nickname}</Text>
-            <Text style={styles.muted}>Seviye {player.level}</Text>
+            <Text style={styles.muted}>{t('Seviye {n}', { n: player.level })}</Text>
             <ProgressBar value={player.xp / xpNeed} color={colors.xp} height={10} />
             <Text style={styles.muted}>
               {formatAmount(player.xp)} / {formatAmount(xpNeed)} XP
             </Text>
             <View style={styles.stats}>
-              <Stat label="Güç" value={player.strength} />
-              <Stat label="Eğitim" value={player.education} />
-              <Stat label="Dayanık." value={player.endurance} />
+              <Stat label={t('Güç')} value={player.strength} />
+              <Stat label={t('Eğitim')} value={player.education} />
+              <Stat label={t('Dayanık.')} value={player.endurance} />
             </View>
+            <LangSwitch />
             <Pressable accessibilityRole="button" onPress={signOut} style={{ marginTop: 'auto', minHeight: 44, justifyContent: 'center' }}>
-              <Text style={{ color: colors.faint, fontSize: 12 }}>Çıkış yap</Text>
+              <Text style={{ color: colors.faint, fontSize: 12 }}>{t('Çıkış yap')}</Text>
             </Pressable>
           </Panel>
 
           <Panel style={{ flex: 1 }}>
-            <PanelTitle>Perk eğitimi</PanelTitle>
+            <PanelTitle>{t('Perk eğitimi')}</PanelTitle>
             {perk && perkLeft > 0 ? (
               <>
                 <View style={styles.rowBetween}>
@@ -131,41 +133,41 @@ export default function AnaUs() {
                   <Text style={[styles.bold, { color: colors.xp }]}>{formatDuration(perkLeft)}</Text>
                 </View>
                 <ProgressBar value={1 - perkLeft / perkTotal} color={colors.xp} />
-                <GameButton tone="gold" label={`Altınla bitir · ${rushCost} altın`} onPress={rush} disabled={busy} />
+                <GameButton tone="gold" label={t('Altınla bitir · {g} altın', { g: rushCost })} onPress={rush} disabled={busy} />
               </>
             ) : perk ? (
-              <GameButton tone="xp" label="Eğitim bitti · Topla" onPress={refresh} />
+              <GameButton tone="xp" label={t('Eğitim bitti · Topla')} onPress={refresh} />
             ) : (
               <Pressable accessibilityRole="button" onPress={() => router.navigate('/perkler')} style={styles.empty}>
-                <Text style={styles.muted}>Şu an eğitim yok.</Text>
-                <Text style={[styles.bold, { color: colors.xp }]}>Perk başlat ›</Text>
+                <Text style={styles.muted}>{t('Şu an eğitim yok.')}</Text>
+                <Text style={[styles.bold, { color: colors.xp }]}>{t('Perk başlat ›')}</Text>
               </Pressable>
             )}
             <View style={{ flex: 1 }} />
             {workplace ? (
               <Pressable accessibilityRole="button" onPress={() => router.navigate('/pazar')}>
                 <Text style={styles.muted}>
-                  İşyerin: <Text style={styles.bold}>{workplace.name}</Text> · {resourceNames[workplace.resource]} ({resourceUnits[workplace.resource]})
-                  {workplace.region_id !== player.region_id ? ' · başka bölgede, yeni iş bul' : ''} ›
+                  {t('İşyerin:')} <Text style={styles.bold}>{workplace.name}</Text> · {resourceNames[workplace.resource]} ({resourceUnits[workplace.resource]})
+                  {workplace.region_id !== player.region_id ? ` · ${t('başka bölgede, yeni iş bul')}` : ''} ›
                 </Text>
               </Pressable>
             ) : (
               <Pressable accessibilityRole="button" onPress={() => router.navigate('/pazar')} style={styles.empty}>
-                <Text style={styles.muted}>Bir fabrikada çalışmıyorsun.</Text>
-                <Text style={[styles.bold, { color: colors.shop }]}>Fabrika seç ›</Text>
+                <Text style={styles.muted}>{t('Bir fabrikada çalışmıyorsun.')}</Text>
+                <Text style={[styles.bold, { color: colors.shop }]}>{t('Fabrika seç ›')}</Text>
               </Pressable>
             )}
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <GameButton
                 style={{ flex: 1 }}
-                label={busy ? '…' : `Çalış · ${workEnergy} enerji`}
+                label={busy ? '…' : t('Çalış · {n} enerji', { n: workEnergy })}
                 onPress={() => work(workEnergy)}
                 disabled={busy || !workplace || player.energy < workEnergy}
               />
               <GameButton
                 style={{ flex: 1 }}
                 tone="xp"
-                label={`Tümü · ${allEnergy} enerji`}
+                label={t('Tümü · {n} enerji', { n: allEnergy })}
                 onPress={() => work(allEnergy)}
                 disabled={busy || !workplace || allEnergy < workEnergy * 2}
               />
@@ -176,6 +178,25 @@ export default function AnaUs() {
         </View>
       </Screen>
       <Toast msg={toast} onDone={clearToast} />
+    </View>
+  );
+}
+
+// Dil seçimi: Türkçe / English
+function LangSwitch() {
+  const lang = useLang();
+  return (
+    <View style={{ flexDirection: 'row', gap: 6 }}>
+      {(['tr', 'en'] as const).map((l) => (
+        <Pressable
+          key={l}
+          accessibilityRole="radio"
+          accessibilityState={{ selected: lang === l }}
+          onPress={() => setLang(l)}
+          style={[styles.lang, lang === l && { borderColor: colors.friend }]}>
+          <Text style={{ color: lang === l ? colors.friend : colors.muted, fontWeight: '800', fontSize: 12 }}>{l === 'tr' ? 'Türkçe' : 'English'}</Text>
+        </Pressable>
+      ))}
     </View>
   );
 }
@@ -196,6 +217,7 @@ const styles = StyleSheet.create({
   bold: { color: colors.text, fontSize: 14, fontWeight: '700' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   stats: { flexDirection: 'row', gap: 6 },
+  lang: { flex: 1, minHeight: 36, borderRadius: 10, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   stat: { flex: 1, backgroundColor: colors.panelAlt, borderRadius: 10, paddingVertical: 6, alignItems: 'center' },
   statLabel: { color: colors.muted, fontSize: 10.5, fontWeight: '600' },
   statValue: { color: colors.text, fontSize: 18, fontWeight: '800' },

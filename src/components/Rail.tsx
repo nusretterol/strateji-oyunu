@@ -3,6 +3,7 @@ import { router, usePathname } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { t } from '@/i18n';
 import { colors, sections, type SectionKey } from '@/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -43,7 +44,7 @@ export function Rail({ badges = {} }: { badges?: Partial<Record<SectionKey, numb
             key={r.key}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            accessibilityLabel={badge ? `${s.label}, ${badge} yeni` : s.label}
+            accessibilityLabel={badge ? `${t(s.label)}, ${badge}` : t(s.label)}
             onPress={() => router.navigate(r.href)}
             style={({ pressed }) => [
               styles.item,
@@ -52,7 +53,7 @@ export function Rail({ badges = {} }: { badges?: Partial<Record<SectionKey, numb
             ]}>
             <Ionicons name={r.icon} size={22} color={active ? s.color : s.color} style={{ opacity: active ? 1 : 0.85 }} />
             <Text numberOfLines={1} style={[styles.label, { color: active ? s.color : colors.faint }]}>
-              {s.label}
+              {t(s.label)}
             </Text>
             {badge ? (
               <View style={[styles.badge, { backgroundColor: s.color }]}>

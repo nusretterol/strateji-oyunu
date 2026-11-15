@@ -13,6 +13,7 @@ import { humanDuration } from '@/game/perkQuote';
 import { resourceColors } from '@/game/resourceColors';
 import { resourceNames, type RegionInfo } from '@/game/types';
 import { formatDuration, useNow } from '@/game/useNow';
+import { t, trName } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
@@ -139,8 +140,8 @@ export default function Harita() {
     <View style={{ flex: 1 }}>
       <Screen
         section="harita"
-        title="Harita"
-        subtitle={traveling ? `Yolda → ${destination ?? ''}` : region ? `Buradasın: ${region.name}` : ''}
+        title={t('Harita')}
+        subtitle={traveling ? t('Yolda → {d}', { d: destination ?? '' }) : region ? t('Buradasın: {r}', { r: region.name }) : ''}
         scroll={false}>
         <View style={styles.cols}>
           <View style={{ flex: 1, gap: 4 }}>
@@ -152,7 +153,7 @@ export default function Harita() {
                   accessibilityState={{ selected: mode === m }}
                   onPress={() => setMode(m)}
                   style={[styles.mode, mode === m && styles.modeActive]}>
-                  <Text style={[styles.modeText, mode === m && { color: colors.money }]}>{m === 'dev' ? 'Gelişmişlik' : 'Devletler'}</Text>
+                  <Text style={[styles.modeText, mode === m && { color: colors.money }]}>{m === 'dev' ? t('Gelişmişlik') : t('Devletler')}</Text>
                 </Pressable>
               ))}
               {mode === 'dev'
@@ -161,13 +162,13 @@ export default function Harita() {
                       <View style={[styles.legendSwatch, { backgroundColor: l.color }]}>
                         <Text style={styles.legendNum}>{l.score}</Text>
                       </View>
-                      <Text style={styles.small}>{l.label}</Text>
+                      <Text style={styles.small}>{t(l.label)}</Text>
                     </View>
                   ))
                 : states.map((st) => (
                     <View key={st.id} style={styles.legendItem}>
                       <View style={[styles.legendSwatch, { backgroundColor: st.color }]} />
-                      <Text style={styles.small}>{st.name}</Text>
+                      <Text style={styles.small}>{trName(st.name)}</Text>
                     </View>
                   ))}
             </View>
@@ -179,22 +180,22 @@ export default function Harita() {
               marked={warRegions}
               onSelect={select}
             />
-            <Text style={styles.attrib}>İki parmakla yakınlaştır, il adları görünsün · Harita verisi © OpenStreetMap katkıcıları</Text>
+            <Text style={styles.attrib}>{t('İki parmakla yakınlaştır, il adları görünsün · Harita verisi © OpenStreetMap katkıcıları')}</Text>
           </View>
 
           <ScrollView style={{ width: 250, flexGrow: 0 }} contentContainerStyle={{ gap: 10 }}>
             {traveling ? (
               <Panel style={{ borderWidth: 2, borderColor: colors.money }}>
-                <Text style={styles.bold}>Yolda → {destination}</Text>
+                <Text style={styles.bold}>{t('Yolda → {d}', { d: destination ?? '' })}</Text>
                 <View style={styles.rowBetween}>
-                  <Text style={styles.muted}>Varış</Text>
+                  <Text style={styles.muted}>{t('Varış')}</Text>
                   <Text style={[styles.bold, { color: colors.money }]}>{formatDuration(travelLeft)}</Text>
                 </View>
                 <ProgressBar value={1 - travelLeft / travelTotal} color={colors.money} />
                 <GameButton
                   tone="gold"
-                  label={`Altınla hemen var · ${rushCost} altın`}
-                  onPress={() => run('rush_travel', {}, (d) => `Vardın · −${d} altın`)}
+                  label={t('Altınla hemen var · {g} altın', { g: rushCost })}
+                  onPress={() => run('rush_travel', {}, (d) => t('Vardın · −{g} altın', { g: String(d) }))}
                   disabled={busy || player.gold < rushCost}
                 />
               </Panel>
@@ -214,18 +215,18 @@ export default function Harita() {
                 </View>
                 <Text style={[styles.small, { color: devColor(scores[info.name]) }]}>{devLabel(scores[info.name])}</Text>
                 <Text style={styles.muted}>
-                  {info.state ?? 'Devletsiz'}
-                  {info.is_capital ? ' · Başkent' : ''}
+                  {info.state ? trName(info.state) : t('Devletsiz')}
+                  {info.is_capital ? ` · ${t('Başkent')}` : ''}
                 </Text>
 
                 <View style={styles.grid}>
-                  <Index label="Sağlık" v={info.indexes.health} />
-                  <Index label="Eğitim" v={info.indexes.education} />
-                  <Index label="Askeri" v={info.indexes.military} />
-                  <Index label="Kalkınma" v={info.indexes.development} />
+                  <Index label={t('Sağlık')} v={info.indexes.health} />
+                  <Index label={t('Eğitim')} v={info.indexes.education} />
+                  <Index label={t('Askeri')} v={info.indexes.military} />
+                  <Index label={t('Kalkınma')} v={info.indexes.development} />
                 </View>
 
-                <Text style={styles.small}>Kaynaklar (endeks)</Text>
+                <Text style={styles.small}>{t('Kaynaklar (endeks)')}</Text>
                 <View style={styles.chips}>
                   {info.resources
                     .filter((r) => r.idx > 0)
@@ -239,25 +240,25 @@ export default function Harita() {
                 </View>
 
                 <Text style={styles.small}>
-                  {info.factories} fabrika · {info.present} oyuncu burada · {info.residents} ikamet
+                  {t('{f} fabrika · {p} oyuncu burada · {r} ikamet', { f: info.factories, p: info.present, r: info.residents })}
                 </Text>
                 <Text style={styles.small} numberOfLines={2}>
-                  Komşular: {info.neighbors.join(', ')}
+                  {t('Komşular:')} {info.neighbors.join(', ')}
                 </Text>
 
                 {info.war_id ? (
                   <GameButton
                     tone="enemy"
-                    label="Bu ilde savaş var · Savaşa git"
+                    label={t('Bu ilde savaş var · Savaşa git')}
                     onPress={() => router.navigate({ pathname: '/savas', params: { war: String(info.war_id) } })}
                   />
                 ) : null}
                 {info.can_attack ? (
                   <GameButton
                     tone="enemy"
-                    label="Savaş kanunu öner"
+                    label={t('Savaş kanunu öner')}
                     onPress={() =>
-                      run('propose_law', { p_kind: 'war', p_params: { region_id: info.id } }, () => 'Savaş kanunu önerildi · Siyaset sekmesinde oyla')
+                      run('propose_law', { p_kind: 'war', p_params: { region_id: info.id } }, () => t('Savaş kanunu önerildi · Siyaset sekmesinde oyla'))
                     }
                     disabled={busy}
                   />
@@ -265,8 +266,8 @@ export default function Harita() {
                 {info.can_revolt ? (
                   <GameButton
                     tone="gold"
-                    label={`Devrim başlat · ${formatAmount(config.revolution_gold ?? 50)} altın`}
-                    onPress={() => startWar('start_revolution', {}, `${info.name} devrimi başladı`)}
+                    label={t('Devrim başlat · {g} altın', { g: formatAmount(config.revolution_gold ?? 50) })}
+                    onPress={() => startWar('start_revolution', {}, t('{r} devrimi başladı', { r: info.name }))}
                     disabled={busy || player.gold < (config.revolution_gold ?? 50)}
                   />
                 ) : null}
@@ -274,14 +275,15 @@ export default function Harita() {
                   <>
                     <View style={styles.hereBox}>
                       <Text style={{ color: colors.friend, fontWeight: '800' }}>
-                        Buradasın{player.home_region_id === info.id ? ' · ikametin burası' : ''}
+                        {t('Buradasın')}
+                        {player.home_region_id === info.id ? ` · ${t('ikametin burası')}` : ''}
                       </Text>
                     </View>
                     {player.home_region_id !== info.id ? (
                       <GameButton
                         tone="xp"
-                        label={`Burada ikamet et (${info.state ?? 'devletsiz'} vatandaşı ol)`}
-                        onPress={() => run('change_residence', {}, () => `Artık ${info.name} ikametlisin`)}
+                        label={t('Burada ikamet et ({s} vatandaşı ol)', { s: info.state ? trName(info.state) : t('devletsiz') })}
+                        onPress={() => run('change_residence', {}, () => t('Artık {r} ikametlisin', { r: info.name }))}
                         disabled={busy}
                       />
                     ) : null}
@@ -294,8 +296,8 @@ export default function Harita() {
                     </View>
                     <GameButton
                       tone="friend"
-                      label={`Git · ${formatAmount(info.travel.money)} para`}
-                      onPress={() => run('travel', { p_region: info.id }, () => `${info.name} yolundasın`)}
+                      label={t('Git · {m} para', { m: formatAmount(info.travel.money) })}
+                      onPress={() => run('travel', { p_region: info.id }, () => t('{r} yolundasın', { r: info.name }))}
                       disabled={busy || traveling || player.money < info.travel.money}
                     />
                   </>

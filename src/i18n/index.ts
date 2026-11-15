@@ -1,0 +1,125 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSyncExternalStore } from 'react';
+
+import { en } from '@/i18n/en';
+
+// Oyunun dilleri. Türkçe metinler kaynak metindir; İngilizce sözlükten gelir.
+export type Lang = 'tr' | 'en';
+const STORAGE_KEY = 'sv.lang';
+
+function deviceLang(): Lang {
+  try {
+    const locale = Intl.DateTimeFormat().resolvedOptions().locale ?? 'tr';
+    return locale.toLowerCase().startsWith('tr') ? 'tr' : 'en';
+  } catch {
+    return 'tr';
+  }
+}
+
+let current: Lang = deviceLang();
+const listeners = new Set<() => void>();
+
+// Kayıtlı tercih varsa açılışta yüklenir.
+AsyncStorage.getItem(STORAGE_KEY).then((v) => {
+  if (v === 'tr' || v === 'en') setLang(v, false);
+});
+
+export function getLang() {
+  return current;
+}
+
+export function setLang(lang: Lang, persist = true) {
+  if (lang === current) return;
+  current = lang;
+  if (persist) AsyncStorage.setItem(STORAGE_KEY, lang).catch(() => {});
+  listeners.forEach((l) => l());
+}
+
+// Dil değişince bileşeni yeniden çizer.
+export function useLang() {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => current,
+  );
+}
+
+type Vars = Record<string, string | number | null | undefined>;
+
+// t('Seri {day}. gün', { day: 3 }) → dile göre metin
+export function t(tr: string, vars?: Vars): string {
+  let s = current === 'en' ? en[tr] ?? tr : tr;
+  if (vars) {
+    for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v ?? ''));
+  }
+  return s;
+}
+
+// Sunucudan gelen Türkçe hata mesajlarını çevirir (sabit metinler ve değişken içerenler).
+const patterns: [RegExp, string][] = [
+  [/^enerji (\d+) katı olmalı$/, 'Energy must be a multiple of $1'],
+  [/^ikamet en erken (.+) değişebilir$/, 'You can change residence after $1'],
+  [/^sohbette susturuldun: (.+) tarihine kadar$/, 'You are muted in chat until $1'],
+  [/^biraz yavaş, (\d+) saniyede bir mesaj$/, 'Slow down: one message every $1 seconds'],
+  [/^hesabın askıya alındı \((.+) tarihine kadar\)(.*)$/, 'Your account is suspended until $1$2'],
+  [/^devlet bütçesinde yeterli altın yok \((.+) altın gerekli\)$/, 'Not enough gold in the state budget ($1 needed)'],
+  [/^aynı anda en fazla (\d+) kanun oylanabilir$/, 'At most $1 laws can be voted at once'],
+  [/^oyuncu bulunamadı: (.+)$/, 'Player not found: $1'],
+  [/^bütçede yeterli altın yok \((.+) gerekli\)$/, 'Not enough gold in the budget ($1 needed)'],
+  [/^bütçede yeterli cevher yok \((.+) gerekli\)$/, 'Not enough ore in the budget ($1 needed)'],
+  [/^bütçede yeterli (\w+) yok$/, 'Not enough $1 in the budget'],
+];
+
+export function translateError(msg: string): string {
+  if (current !== 'en') return msg;
+  if (en[msg]) return en[msg];
+  for (const [re, rep] of patterns) if (re.test(msg)) return msg.replace(re, rep);
+  return msg;
+}
+
+// Sunucunun ürettiği adlar (devlet fabrikaları, devrimle kurulan devletler) İngilizcede çevrilir.
+const nameSuffixes: [string, string][] = [
+  [' Altın Madeni', ' Gold Mine'],
+  [' Petrol Sahası', ' Oil Field'],
+  [' Cevher Madeni', ' Ore Mine'],
+  [' Uranyum Madeni', ' Uranium Mine'],
+  [' Elmas Madeni', ' Diamond Mine'],
+  [' Altın Tesisi', ' Gold Facility'],
+  [' Petrol Tesisi', ' Oil Facility'],
+  [' Cevher Tesisi', ' Ore Facility'],
+  [' Uranyum Tesisi', ' Uranium Facility'],
+  [' Elmas Tesisi', ' Diamond Facility'],
+  [' Cumhuriyeti', ' Republic'],
+];
+
+export function trName(name: string | null | undefined): string {
+  if (!name) return '';
+  if (current !== 'en') return name;
+  for (const [tr, enName] of nameSuffixes) if (name.endsWith(tr)) return name.slice(0, -tr.length) + enName;
+  return name;
+}
+
+// Sunucunun ürettiği kanun başlıklarını çevirir (Türkçede olduğu gibi kalır).
+const indexWords: Record<string, string> = {
+  'hastane (sağlık +1)': 'hospital (health +1)',
+  'okul (eğitim +1)': 'school (education +1)',
+  'askeri üs (askeri +1)': 'military base (military +1)',
+  'altyapı (kalkınma +1)': 'infrastructure (development +1)',
+};
+
+export function translateTitle(title: string): string {
+  if (current !== 'en') return title;
+  let m = title.match(/^Çalışma vergisi %(\d+)$/);
+  if (m) return `Work tax ${m[1]}%`;
+  m = title.match(/^(.+) iline savaş ilanı$/);
+  if (m) return `Declaration of war on ${m[1]}`;
+  m = title.match(/^(.+) · (.+) araştırması \(\+1\)$/);
+  if (m) return `${m[1]} · ${t(m[2])} exploration (+1)`;
+  m = title.match(/^(.+) · (.+)$/);
+  if (m && indexWords[m[2]]) return `${m[1]} · ${indexWords[m[2]]}`;
+  m = title.match(/^(.+) oyuncusuna ([\d.]+) (.+) aktarımı$/);
+  if (m) return `Transfer of ${m[2]} ${t(m[3] === 'para' ? 'Para' : m[3])} to ${m[1]}`;
+  return title;
+}

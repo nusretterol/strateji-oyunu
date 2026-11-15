@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Panel, PanelTitle, ProgressBar } from '@/components/ui';
 import { formatGold } from '@/game/format';
+import { t } from '@/i18n';
 import { colors } from '@/theme';
 
 export type Quests = {
@@ -22,12 +23,12 @@ export function QuestsPanel({ data, busy, act, now }: { data: Quests | null; bus
   if (!data) {
     return (
       <Panel style={{ width: 270 }}>
-        <PanelTitle>Görevler</PanelTitle>
+        <PanelTitle>{t('Görevler')}</PanelTitle>
       </Panel>
     );
   }
-  const step = data.tutorial.find((t) => !t.claimed);
-  const doneSteps = data.tutorial.filter((t) => t.claimed).length;
+  const step = data.tutorial.find((x) => !x.claimed);
+  const doneSteps = data.tutorial.filter((x) => x.claimed).length;
   const allClaimed = data.quests.every((q) => q.claimed);
   const left = Math.max(0, new Date(data.resets_at).getTime() - now);
   const h = Math.floor(left / 3_600_000);
@@ -37,44 +38,44 @@ export function QuestsPanel({ data, busy, act, now }: { data: Quests | null; bus
     <View style={{ width: 270, gap: 10 }}>
       {step ? (
         <Panel style={{ borderWidth: 2, borderColor: colors.xp }}>
-          <PanelTitle right={<Text style={styles.small}>{doneSteps}/{data.tutorial.length}</Text>}>Rehber</PanelTitle>
+          <PanelTitle right={<Text style={styles.small}>{doneSteps}/{data.tutorial.length}</Text>}>{t('Rehber')}</PanelTitle>
           <View style={styles.dots}>
-            {data.tutorial.map((t) => (
-              <View key={t.step} style={[styles.dot, t.claimed && { backgroundColor: colors.xp }, t.step === step.step && { borderColor: colors.xp }]} />
+            {data.tutorial.map((x) => (
+              <View key={x.step} style={[styles.dot, x.claimed && { backgroundColor: colors.xp }, x.step === step.step && { borderColor: colors.xp }]} />
             ))}
           </View>
-          <Text style={styles.bold}>{step.title}</Text>
-          <Text style={styles.muted}>{step.hint}</Text>
+          <Text style={styles.bold}>{t(step.title)}</Text>
+          <Text style={styles.muted}>{t(step.hint)}</Text>
           {step.done ? (
             <RewardButton
-              label={`Ödülü al · +${formatGold(step.gold)} altın`}
+              label={t('Ödülü al · +{g} altın', { g: formatGold(step.gold) })}
               disabled={busy}
-              onPress={() => act('claim_tutorial', { p_step: step.step }, (g) => `Rehber · +${formatGold(Number(g))} altın`)}
+              onPress={() => act('claim_tutorial', { p_step: step.step }, (g) => t('Rehber · +{g} altın', { g: formatGold(Number(g)) }))}
             />
           ) : (
-            <GoButton label={`Git ›  (+${formatGold(step.gold)} altın)`} onPress={() => router.navigate(step.route as Href)} />
+            <GoButton label={t('Git ›  (+{g} altın)', { g: formatGold(step.gold) })} onPress={() => router.navigate(step.route as Href)} />
           )}
         </Panel>
       ) : null}
 
       <Panel>
-        <PanelTitle right={<Text style={styles.small}>{h}s {m}d sonra yenilenir</Text>}>Günlük görevler</PanelTitle>
+        <PanelTitle right={<Text style={styles.small}>{t('{h}s {m}d sonra yenilenir', { h, m })}</Text>}>{t('Günlük görevler')}</PanelTitle>
 
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.bold}>Günlük giriş ödülü</Text>
-            <Text style={styles.small}>Seri {data.daily_streak ?? 0}. gün · 7. gün en büyük ödül</Text>
+            <Text style={styles.bold}>{t('Günlük giriş ödülü')}</Text>
+            <Text style={styles.small}>{t('Seri {n}. gün · 7. gün en büyük ödül', { n: data.daily_streak ?? 0 })}</Text>
           </View>
           {data.daily_claimed ? (
             <Text style={styles.claimed}>✓</Text>
           ) : (
             <SmallReward
-              label="Al"
+              label={t('Al')}
               disabled={busy}
               onPress={() =>
                 act('claim_daily_reward', {}, (r) => {
                   const x = r as { day: number; gold: number };
-                  return `Seri ${x.day}. gün · +${formatGold(x.gold)} altın`;
+                  return t('Seri {n}. gün · +{g} altın', { n: x.day, g: formatGold(x.gold) });
                 })
               }
             />
@@ -88,10 +89,10 @@ export function QuestsPanel({ data, busy, act, now }: { data: Quests | null; bus
               <View style={styles.row}>
                 <Pressable accessibilityRole="button" onPress={() => router.navigate(q.route as Href)} style={{ flex: 1, minHeight: 32, justifyContent: 'center' }}>
                   <Text style={[styles.bold, q.claimed && { color: colors.faint }]} numberOfLines={1}>
-                    {q.title}
+                    {t(q.title)}
                   </Text>
                   <Text style={styles.small}>
-                    {formatGold(q.progress)} / {formatGold(q.target)} · +{formatGold(q.gold)} altın
+                    {formatGold(q.progress)} / {formatGold(q.target)} · +{formatGold(q.gold)} {t('altın')}
                   </Text>
                 </Pressable>
                 {q.claimed ? (
@@ -100,10 +101,10 @@ export function QuestsPanel({ data, busy, act, now }: { data: Quests | null; bus
                   <SmallReward
                     label={`+${formatGold(q.gold)}`}
                     disabled={busy}
-                    onPress={() => act('claim_quest', { p_quest: q.key }, (g) => `Görev · +${formatGold(Number(g))} altın`)}
+                    onPress={() => act('claim_quest', { p_quest: q.key }, (g) => t('Görev · +{g} altın', { g: formatGold(Number(g)) }))}
                   />
                 ) : (
-                  <Pressable accessibilityRole="button" accessibilityLabel={`${q.title} ekranına git`} onPress={() => router.navigate(q.route as Href)} style={styles.go}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={t('{q} ekranına git', { q: t(q.title) })} onPress={() => router.navigate(q.route as Href)} style={styles.go}>
                     <Text style={{ color: colors.muted, fontWeight: '900', fontSize: 16 }}>›</Text>
                   </Pressable>
                 )}
@@ -115,16 +116,16 @@ export function QuestsPanel({ data, busy, act, now }: { data: Quests | null; bus
 
         <View style={[styles.row, styles.bonus]}>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.bold, { color: colors.gold }]}>Hepsini bitir bonusu</Text>
-            <Text style={styles.small}>+{formatGold(data.bonus_gold)} altın</Text>
+            <Text style={[styles.bold, { color: colors.gold }]}>{t('Hepsini bitir bonusu')}</Text>
+            <Text style={styles.small}>+{formatGold(data.bonus_gold)} {t('altın')}</Text>
           </View>
           {data.bonus_claimed ? (
             <Text style={styles.claimed}>✓</Text>
           ) : (
             <SmallReward
-              label="Al"
+              label={t('Al')}
               disabled={busy || !allClaimed}
-              onPress={() => act('claim_quest_bonus', {}, (g) => `Bonus · +${formatGold(Number(g))} altın`)}
+              onPress={() => act('claim_quest_bonus', {}, (g) => t('Bonus · +{g} altın', { g: formatGold(Number(g)) }))}
             />
           )}
         </View>

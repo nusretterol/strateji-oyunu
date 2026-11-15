@@ -25,7 +25,7 @@ export const colors = {
 export const sections = {
   index: { label: 'ANA ÜS', color: colors.friend },
   harita: { label: 'HARİTA', color: colors.money },
-  perkler: { label: 'PERKLER', color: colors.xp },
+  statlar: { label: 'STATLAR', color: colors.xp },
   savas: { label: 'SAVAŞ', color: colors.enemy },
   siyaset: { label: 'SİYASET', color: colors.gold },
   pazar: { label: 'EKONOMİ', color: colors.shop },

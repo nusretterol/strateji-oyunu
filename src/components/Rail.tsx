@@ -7,12 +7,12 @@ import { t } from '@/i18n';
 import { colors, sections, type SectionKey } from '@/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
-type Href = '/' | '/harita' | '/perkler' | '/savas' | '/siyaset' | '/pazar';
+type Href = '/' | '/harita' | '/statlar' | '/savas' | '/siyaset' | '/pazar';
 
 const routes: { key: SectionKey; href: Href; icon: IconName }[] = [
   { key: 'index', href: '/', icon: 'home' },
   { key: 'harita', href: '/harita', icon: 'map' },
-  { key: 'perkler', href: '/perkler', icon: 'star' },
+  { key: 'statlar', href: '/statlar', icon: 'star' },
   { key: 'savas', href: '/savas', icon: 'flame' },
   { key: 'siyaset', href: '/siyaset', icon: 'business' },
   { key: 'pazar', href: '/pazar', icon: 'construct' },

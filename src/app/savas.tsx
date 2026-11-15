@@ -318,37 +318,60 @@ export default function Savas() {
 
 function Armory({ data, busy, onCraft }: { data: WarsOverview; busy: boolean; onCraft: (w: WeaponInfo, qty: number) => void }) {
   return (
-    <View style={styles.cols}>
-      {data.weapons.map((w) => {
-        const parts = [
-          w.cost_oil > 0 ? `${formatGold(w.cost_oil)} ${t('petrol')}` : null,
-          w.cost_ore > 0 ? `${formatGold(w.cost_ore)} ${t('cevher')}` : null,
-          w.cost_uranium > 0 ? `${formatGold(w.cost_uranium)} ${t('uranyum')}` : null,
-          w.cost_money > 0 ? `${formatGold(w.cost_money)} ${t('para')}` : null,
-        ].filter(Boolean);
-        return (
-          <Panel key={w.key} style={{ flex: 1 }}>
-            <PanelTitle>
-              <Text style={{ color: resourceColors[w.key] }}>{t(w.name)}</Text>
-            </PanelTitle>
-            <Text style={styles.bold}>{t('+{d} hasar / 10 enerji', { d: formatGold(w.damage) })}</Text>
-            <Text style={styles.muted}>{t('Depoda: {n} adet', { n: formatGold(Math.floor(Number(w.have))) })}</Text>
-            <Text style={styles.small}>{t('1 adet:')} {parts.join(' + ')}</Text>
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              {[1, 10, 100].map((q) => (
-                <GameButton key={q} style={{ flex: 1 }} tone="xp" label={`${q}`} onPress={() => onCraft(w, q)} disabled={busy} />
-              ))}
-            </View>
-          </Panel>
-        );
-      })}
-      <Panel style={{ width: 200 }}>
+    <View style={{ gap: 10 }}>
+      <View style={styles.cols}>
+        {data.weapons.map((w) => (
+          <WeaponCard key={w.key} w={w} busy={busy} onCraft={onCraft} />
+        ))}
+      </View>
+      <Panel>
         <PanelTitle>{t('Nasıl üretilir?')}</PanelTitle>
         <Text style={styles.muted}>
           {t('Silahlar deponda kaynaklardan üretilir. Petrol, cevher ve uranyumu fabrikandan ya da pazardan al. Silahları pazarda da satabilirsin.')}
         </Text>
       </Panel>
     </View>
+  );
+}
+
+const craftAmounts = [1, 10, 100];
+
+function WeaponCard({ w, busy, onCraft }: { w: WeaponInfo; busy: boolean; onCraft: (w: WeaponInfo, qty: number) => void }) {
+  const [qty, setQty] = useState(1);
+  const color = resourceColors[w.key];
+  const parts = [
+    w.cost_oil > 0 ? `${formatGold(w.cost_oil * qty)} ${t('petrol')}` : null,
+    w.cost_ore > 0 ? `${formatGold(w.cost_ore * qty)} ${t('cevher')}` : null,
+    w.cost_uranium > 0 ? `${formatGold(w.cost_uranium * qty)} ${t('uranyum')}` : null,
+    w.cost_money > 0 ? `${formatGold(w.cost_money * qty)} ${t('para')}` : null,
+  ].filter(Boolean);
+  return (
+    <Panel style={{ flex: 1, gap: 8 }}>
+      <PanelTitle right={<Text style={styles.small}>{t('Depoda: {n} adet', { n: formatGold(Math.floor(Number(w.have))) })}</Text>}>
+        <Text style={{ color }}>{t(w.name)}</Text>
+      </PanelTitle>
+      <Text style={styles.bold}>{t('+{d} hasar / 10 enerji', { d: formatGold(w.damage) })}</Text>
+      <View style={styles.segment} accessibilityRole="radiogroup">
+        {craftAmounts.map((q) => {
+          const on = q === qty;
+          return (
+            <Pressable
+              key={q}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={t('{n} adet', { n: q })}
+              onPress={() => setQty(q)}
+              style={[styles.segItem, on && { backgroundColor: colors.panel, borderColor: color }]}>
+              <Text style={[styles.segText, on && { color }]}>×{q}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={styles.small}>
+        {t('Maliyet:')} {parts.join(' + ')}
+      </Text>
+      <GameButton tone="xp" label={t('{n} adet üret', { n: qty })} onPress={() => onCraft(w, qty)} disabled={busy} />
+    </Panel>
   );
 }
 
@@ -423,6 +446,9 @@ function TopList({ title, rows, color }: { title: string; rows: { nickname: stri
 }
 
 const styles = StyleSheet.create({
+  segment: { flexDirection: 'row', gap: 4, padding: 3, borderRadius: radius.sm, backgroundColor: colors.panelAlt },
+  segItem: { flex: 1, minHeight: 40, borderRadius: 8, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
+  segText: { color: colors.muted, fontWeight: '900', fontSize: 14 },
   cols: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   tabs: { flexDirection: 'row', gap: 6 },
   tab: {

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
+import { HeadlineTicker, type Headline } from '@/features/Headlines';
 import { QuestsPanel, type Quests } from '@/features/QuestsPanel';
 import { GameButton, Panel, PanelTitle, ProgressBar } from '@/components/ui';
 import { formatAmount, formatGold } from '@/game/format';
@@ -29,9 +30,13 @@ export default function AnaUs() {
     if (data) setQuests(data as Quests);
   }, []);
 
+  const [news, setNews] = useState<Headline[]>([]);
   useFocusEffect(
     useCallback(() => {
       loadQuests();
+      supabase.rpc('headlines').then(({ data }) => {
+        if (Array.isArray(data)) setNews(data as Headline[]);
+      });
     }, [loadQuests]),
   );
 
@@ -92,7 +97,7 @@ export default function AnaUs() {
       setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
       return;
     }
-    setToast({ id: Date.now(), text: t('Perk tamamlandı · −{g} altın', { g: formatGold(Number(data)) }), tone: 'reward' });
+    setToast({ id: Date.now(), text: t('Stat tamamlandı · −{g} altın', { g: formatGold(Number(data)) }), tone: 'reward' });
     await refresh();
   }
 
@@ -123,7 +128,7 @@ export default function AnaUs() {
           </Panel>
 
           <Panel style={{ flex: 1 }}>
-            <PanelTitle>{t('Perk eğitimi')}</PanelTitle>
+            <PanelTitle>{t('Stat eğitimi')}</PanelTitle>
             {perk && perkLeft > 0 ? (
               <>
                 <View style={styles.rowBetween}>
@@ -138,9 +143,9 @@ export default function AnaUs() {
             ) : perk ? (
               <GameButton tone="xp" label={t('Eğitim bitti · Topla')} onPress={refresh} />
             ) : (
-              <Pressable accessibilityRole="button" onPress={() => router.navigate('/perkler')} style={styles.empty}>
+              <Pressable accessibilityRole="button" onPress={() => router.navigate('/statlar')} style={styles.empty}>
                 <Text style={styles.muted}>{t('Şu an eğitim yok.')}</Text>
-                <Text style={[styles.bold, { color: colors.xp }]}>{t('Perk başlat ›')}</Text>
+                <Text style={[styles.bold, { color: colors.xp }]}>{t('Stat başlat ›')}</Text>
               </Pressable>
             )}
             <View style={{ flex: 1 }} />
@@ -176,6 +181,7 @@ export default function AnaUs() {
 
           <QuestsPanel data={quests} busy={busy} act={act} now={now} />
         </View>
+        <HeadlineTicker items={news} />
       </Screen>
       <Toast msg={toast} onDone={clearToast} />
     </View>

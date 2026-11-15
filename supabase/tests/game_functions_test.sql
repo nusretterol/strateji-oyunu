@@ -58,7 +58,7 @@ do $$ begin
   perform public.start_perk('education', 'money');
   raise exception 'HATA: aynı anda iki perk eğitildi';
 exception when others then
-  if sqlerrm <> 'zaten bir perk eğitiliyor' then raise; end if;
+  if sqlerrm <> 'zaten bir stat eğitiliyor' then raise; end if;
 end $$;
 select public.rush_perk() as rush_cost;
 select strength, gold from public.get_me();
@@ -511,5 +511,35 @@ do $$ begin
   raise exception 'HATA: başka oyuncunun parası okunabildi';
 exception when insufficient_privilege then null;
 end $$;
+reset role;
+-- 20) Sen yokken raporu ve manşetler
+reset role;
+update public.players set seen_at = now() - interval '5 hours' where id = '00000000-0000-0000-0000-000000000001';
+update public.perk_training set ends_at = now() - interval '1 hour';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select (r->>'show')::boolean as rapor_var,
+       jsonb_typeof(r->'earnings') = 'array' as kazanc_listesi,
+       jsonb_typeof(r->'duties') = 'array' as gorevler,
+       jsonb_typeof(r->'headlines') = 'array' as mansetler,
+       exists (select 1 from jsonb_array_elements(r->'events') e where e->>'kind' = 'stat_done') as stat_bitti
+  from (select public.away_report() as r) x \gset ar_
+\if :ar_rapor_var
+\else
+  \echo 'HATA: rapor gösterilmedi'
+  select 1/0;
+\endif
+\if :ar_stat_bitti
+\else
+  \echo 'HATA: stat bitiş olayı yok'
+  select 1/0;
+\endif
+select (public.away_report()->>'show')::boolean as ikinci_rapor \gset ar2_
+\if :ar2_ikinci_rapor
+  \echo 'HATA: hemen ikinci rapor gösterildi'
+  select 1/0;
+\endif
+select public.touch_seen();
+select jsonb_typeof(public.headlines()) as manset_turu;
 reset role;
 \echo 'TESTLER TAMAM'

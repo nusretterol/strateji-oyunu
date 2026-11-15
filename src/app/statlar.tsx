@@ -19,7 +19,7 @@ const descriptions: Record<PerkTraining['perk'], string> = {
   endurance: 'Fabrikada üretimini ve maaşını artırır.',
 };
 
-export default function Perkler() {
+export default function Statlar() {
   const { player, perk, region, config, refresh } = useGame();
   const now = useNow();
   const [busy, setBusy] = useState(false);
@@ -61,7 +61,7 @@ export default function Perkler() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen section="perkler" title={t('Perkler')} subtitle={t('Eğitim endeksi {e}', { e: edu }) + (premium ? t(' · premium ×2 hız') : '')}>
+      <Screen section="statlar" title={t('Statlar')} subtitle={t('Eğitim endeksi {e}', { e: edu }) + (premium ? t(' · premium ×2 hız') : '')}>
         <View style={styles.cols}>
           {(['strength', 'education', 'endurance'] as const).map((p) => {
             const level = player[p];
@@ -109,7 +109,7 @@ export default function Perkler() {
             );
           })}
         </View>
-        {perk ? <Text style={styles.muted}>{t('Aynı anda tek perk eğitilir. Bitince ya da altınla bitirince yenisini başlatabilirsin.')}</Text> : null}
+        {perk ? <Text style={styles.muted}>{t('Aynı anda tek stat eğitilir. Bitince ya da altınla bitirince yenisini başlatabilirsin.')}</Text> : null}
       </Screen>
       <Toast msg={toast} onDone={clearToast} />
     </View>

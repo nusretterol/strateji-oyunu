@@ -1,12 +1,14 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Screen } from '@/components/Screen';
+import { SelectField } from '@/components/SelectField';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { GameButton, Panel, PanelTitle } from '@/components/ui';
 import { devColor } from '@/game/devScore';
 import { formatGold } from '@/game/format';
+import { resourceColors } from '@/game/resourceColors';
 import { errorText, useGame } from '@/game/GameProvider';
 import { resourceNames, type ResourceKey } from '@/game/types';
 import { formatDuration, useNow } from '@/game/useNow';
@@ -341,46 +343,57 @@ function ProposeLaw({ data, busy, run }: { data: Politics; busy: boolean; run: R
   return (
     <Panel>
       <PanelTitle>{t('Kanun öner')}</PanelTitle>
-      <View style={styles.chips}>
-        {lawKinds.map((k) => (
-          <Chip key={k.key} label={t(k.label)} active={kind === k.key} onPress={() => setKind(k.key)} />
-        ))}
-      </View>
+      <SelectField
+        label={t('Kanun türü')}
+        value={kind}
+        options={lawKinds.map((k) => ({ key: k.key, label: t(k.label), color: k.key === 'war' ? colors.enemy : undefined }))}
+        onChange={(k) => {
+          setKind(k);
+          setRegion(null);
+        }}
+      />
 
       {kind === 'tax' ? (
-        <View style={styles.chips}>
-          {[0, 5, 10, 15, 20, 25, 30, 40, 50].map((v) => (
-            <Chip key={v} label={`%${v}`} active={pct === v} onPress={() => setPct(v)} />
-          ))}
-        </View>
+        <SelectField
+          label={t('Çalışma vergisi')}
+          value={pct}
+          options={[0, 5, 10, 15, 20, 25, 30, 40, 50].map((v) => ({ key: v, label: `%${v}`, sub: v === data.state?.tax_pct ? t('şu anki') : undefined }))}
+          onChange={setPct}
+        />
       ) : null}
 
       {kind === 'war' || kind === 'build' || kind === 'develop' ? (
         regionList.length === 0 ? (
           <Text style={styles.small}>{kind === 'war' ? t('Saldırılabilecek komşu il yok (başka devlet olmalı).') : t('İl yok.')}</Text>
         ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-            {regionList.map((r) => (
-              <Chip key={r.id} label={r.name} active={region === r.id} color={kind === 'war' ? colors.enemy : devColor(r.score)} onPress={() => setRegion(r.id)} />
-            ))}
-          </ScrollView>
+          <SelectField
+            label={kind === 'war' ? t('Hedef il') : t('İl')}
+            value={region}
+            placeholder={t('İl seç')}
+            searchable
+            accent={kind === 'war' ? colors.enemy : colors.gold}
+            options={regionList.map((r) => ({ key: r.id, label: r.name, sub: kind === 'war' ? undefined : t('Puan {s}', { s: r.score }), color: kind === 'war' ? colors.enemy : devColor(r.score) }))}
+            onChange={setRegion}
+          />
         )
       ) : null}
 
       {kind === 'build' ? (
-        <View style={styles.chips}>
-          {(['health', 'education', 'military', 'development'] as const).map((k) => (
-            <Chip key={k} label={`${t(indexNames[k])}${sel ? ` ${sel[k]}` : ''}`} active={index === k} onPress={() => setIndex(k)} />
-          ))}
-        </View>
+        <SelectField
+          label={t('Bina')}
+          value={index}
+          options={(['health', 'education', 'military', 'development'] as const).map((k) => ({ key: k, label: t(indexNames[k]), sub: sel ? t('Seviye {l}', { l: sel[k] }) : undefined }))}
+          onChange={setIndex}
+        />
       ) : null}
 
       {kind === 'develop' ? (
-        <View style={styles.chips}>
-          {(['gold', 'oil', 'ore', 'uranium', 'diamonds'] as const).map((k) => (
-            <Chip key={k} label={`${resourceNames[k]}${sel ? ` ${sel.resources?.[k] ?? 0}` : ''}`} active={resource === k} onPress={() => setResource(k)} />
-          ))}
-        </View>
+        <SelectField
+          label={t('Kaynak')}
+          value={resource}
+          options={(['gold', 'oil', 'ore', 'uranium', 'diamonds'] as const).map((k) => ({ key: k, label: resourceNames[k], sub: sel ? t('Seviye {l}', { l: sel.resources?.[k] ?? 0 }) : undefined, color: resourceColors[k] }))}
+          onChange={setResource}
+        />
       ) : null}
 
       {kind === 'transfer' ? (
@@ -394,11 +407,15 @@ function ProposeLaw({ data, busy, run }: { data: Politics; busy: boolean; run: R
             autoCapitalize="none"
             style={styles.input}
           />
-          <View style={styles.chips}>
-            {['gold', 'money', 'oil', 'ore', 'uranium'].map((k) => (
-              <Chip key={k} label={t(budgetNames[k])} active={item === k} onPress={() => setItem(k)} />
-            ))}
-          </View>
+          <SelectField
+            label={t('Aktarılacak')}
+            value={item}
+            options={['gold', 'money', 'oil', 'ore', 'uranium'].map((k) => ({ key: k, label: t(budgetNames[k]), sub: formatGold(Number(data.state?.budget?.[k] ?? 0)) }))}
+            onChange={(k) => {
+              setItem(k);
+              setAmount(k === 'gold' ? 10 : 1000);
+            }}
+          />
           <View style={styles.chips}>
             {(item === 'gold' ? [1, 5, 10, 50, 100] : [100, 1000, 10000, 100000]).map((v) => (
               <Chip key={v} label={formatGold(v)} active={amount === v} onPress={() => setAmount(v)} />

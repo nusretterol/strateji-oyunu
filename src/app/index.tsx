@@ -1,67 +1,141 @@
 import { Link } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/Screen';
+import { Toast, type ToastMsg } from '@/components/Toast';
 import { GameButton, Panel, PanelTitle, ProgressBar } from '@/components/ui';
+import { errorText, useGame } from '@/game/GameProvider';
+import { perkNames } from '@/game/types';
+import { formatDuration, useNow } from '@/game/useNow';
+import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
-// Ana üs. Veriler şimdilik örnek; Faz 1'de Supabase'den gelecek.
-const quests = [
-  { title: '3 kez çalış', state: 'claimed' as const, reward: 5 },
-  { title: 'Bir savaşa katıl', state: 'ready' as const, reward: 10 },
-  { title: 'Bir kanuna oy ver', state: 'open' as const, reward: 5 },
-];
-
 export default function AnaUs() {
+  const { player, perk, region, config, refresh, signOut } = useGame();
+  const now = useNow();
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState<ToastMsg | null>(null);
+  const clearToast = useCallback(() => setToast(null), []);
+
+  if (!player) return null;
+  const xpNeed = player.level * (config.xp_per_level ?? 100);
+  const workEnergy = config.work_energy ?? 10;
+
+  async function work() {
+    setBusy(true);
+    const { data, error } = await supabase.rpc('do_work');
+    setBusy(false);
+    if (error) {
+      setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
+      return;
+    }
+    const r = data as { money: number; gold: number };
+    const goldPart = Number(r.gold) > 0 ? ` · +${String(r.gold).replace('.', ',')} altın` : '';
+    setToast({ id: Date.now(), text: `+${Number(r.money).toLocaleString('tr-TR')} para${goldPart}`, tone: 'reward' });
+    await refresh();
+  }
+
+  async function claimDaily() {
+    setBusy(true);
+    const { data, error } = await supabase.rpc('claim_daily_reward');
+    setBusy(false);
+    if (error) {
+      setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
+      return;
+    }
+    const r = data as { day: number; gold: number };
+    setToast({ id: Date.now(), text: `Seri ${r.day}. gün · +${r.gold} altın`, tone: 'reward' });
+    await refresh();
+  }
+
+  async function rush() {
+    setBusy(true);
+    const { data, error } = await supabase.rpc('rush_perk');
+    setBusy(false);
+    if (error) {
+      setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
+      return;
+    }
+    setToast({ id: Date.now(), text: `Perk tamamlandı · −${data} altın`, tone: 'reward' });
+    await refresh();
+  }
+
+  const perkLeft = perk ? new Date(perk.ends_at).getTime() - now : 0;
+  const perkTotal = perk ? new Date(perk.ends_at).getTime() - new Date(perk.started_at).getTime() : 1;
+  const rushCost = Math.max(1, Math.ceil(perkLeft / 600000)) * (config.perk_rush_gold_per_10min ?? 1);
+
   return (
-    <Screen section="index" title="Ana üs" subtitle="İstanbul · Türkiye">
-      <View style={styles.cols}>
-        <Panel style={{ width: 210 }}>
-          <Text style={styles.name}>Nusret</Text>
-          <Text style={styles.muted}>Seviye 47 · Yeni Ufuk</Text>
-          <ProgressBar value={0.72} color={colors.xp} height={10} />
-          <Text style={styles.muted}>3.420 / 4.750 XP</Text>
-          <View style={styles.perk}>
-            <Text style={styles.bold}>Güç → 88 · 01:24:10</Text>
-            <ProgressBar value={0.62} color={colors.xp} height={6} />
-          </View>
-        </Panel>
-
-        <Panel style={{ flex: 1 }}>
-          <PanelTitle right={<Text style={{ color: colors.gold, fontWeight: '700' }}>3 / 5 tamam</Text>}>Günlük görevler</PanelTitle>
-          <ProgressBar value={0.6} color={colors.gold} height={12} />
-          {quests.map((q) => (
-            <View key={q.title} style={[styles.quest, q.state === 'ready' && styles.questReady]}>
-              <Text style={[styles.questText, q.state === 'claimed' && styles.done]}>{q.title}</Text>
-              {q.state === 'ready' ? (
-                <GameButton tone="gold" label={`Al +${q.reward} altın`} />
-              ) : (
-                <Text style={{ color: q.state === 'claimed' ? colors.muted : colors.gold, fontWeight: '700' }}>
-                  {q.state === 'claimed' ? 'alındı' : `+${q.reward} altın`}
-                </Text>
-              )}
+    <View style={{ flex: 1 }}>
+      <Screen section="index" title="Ana üs" subtitle={region ? `${region.name} · Türkiye` : ''}>
+        <View style={styles.cols}>
+          <Panel style={{ width: 210 }}>
+            <Text style={styles.name}>{player.nickname}</Text>
+            <Text style={styles.muted}>Seviye {player.level}</Text>
+            <ProgressBar value={player.xp / xpNeed} color={colors.xp} height={10} />
+            <Text style={styles.muted}>
+              {player.xp.toLocaleString('tr-TR')} / {xpNeed.toLocaleString('tr-TR')} XP
+            </Text>
+            <View style={styles.stats}>
+              <Stat label="Güç" value={player.strength} />
+              <Stat label="Eğitim" value={player.education} />
+              <Stat label="Dayanık." value={player.endurance} />
             </View>
-          ))}
-          <View style={{ flex: 1 }} />
-          <GameButton label="Çalış · 10 enerji" />
-        </Panel>
+            <Pressable accessibilityRole="button" onPress={signOut} style={{ marginTop: 'auto', minHeight: 44, justifyContent: 'center' }}>
+              <Text style={{ color: colors.faint, fontSize: 12 }}>Çıkış yap</Text>
+            </Pressable>
+          </Panel>
 
-        <Panel style={{ width: 230 }}>
-          <PanelTitle>Gündem</PanelTitle>
-          <Link href="/savas" asChild>
-            <Pressable style={[styles.news, { borderColor: colors.enemy }]}>
-              <Text style={styles.bold}>İstanbul saldırı altında!</Text>
-              <ProgressBar value={0.58} color={colors.friend} />
-            </Pressable>
-          </Link>
-          <Link href="/siyaset" asChild>
-            <Pressable style={[styles.news, { borderColor: colors.gold }]}>
-              <Text style={styles.bold}>Seçime 1 gün kaldı</Text>
-            </Pressable>
-          </Link>
-        </Panel>
-      </View>
-    </Screen>
+          <Panel style={{ flex: 1 }}>
+            <PanelTitle>Perk eğitimi</PanelTitle>
+            {perk && perkLeft > 0 ? (
+              <>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.bold}>
+                    {perkNames[perk.perk]} → {perk.target_level}
+                  </Text>
+                  <Text style={[styles.bold, { color: colors.xp }]}>{formatDuration(perkLeft)}</Text>
+                </View>
+                <ProgressBar value={1 - perkLeft / perkTotal} color={colors.xp} />
+                <GameButton tone="gold" label={`Altınla bitir · ${rushCost} altın`} onPress={rush} disabled={busy} />
+              </>
+            ) : perk ? (
+              <GameButton tone="xp" label="Eğitim bitti · Topla" onPress={refresh} />
+            ) : (
+              <Link href="/perkler" asChild>
+                <Pressable style={styles.empty}>
+                  <Text style={styles.muted}>Şu an eğitim yok.</Text>
+                  <Text style={[styles.bold, { color: colors.xp }]}>Perk başlat ›</Text>
+                </Pressable>
+              </Link>
+            )}
+            <View style={{ flex: 1 }} />
+            <Text style={styles.muted}>Altın madeni · bölge rezervi bitene kadar altın da verir</Text>
+            <GameButton
+              label={busy ? '…' : `Çalış · ${workEnergy} enerji`}
+              onPress={work}
+              disabled={busy || player.energy < workEnergy}
+            />
+          </Panel>
+
+          <Panel style={{ width: 230 }}>
+            <PanelTitle>Günlük ödül</PanelTitle>
+            <Text style={styles.muted}>Her gün gir, seriyi büyüt. 7. gün en büyük ödül.</Text>
+            <GameButton tone="gold" label="Ödülü al" onPress={claimDaily} disabled={busy} />
+          </Panel>
+        </View>
+      </Screen>
+      <Toast msg={toast} onDone={clearToast} />
+    </View>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={styles.statLabel}>{label}</Text>
+      <Text style={styles.statValue}>{value}</Text>
+    </View>
   );
 }
 
@@ -69,19 +143,11 @@ const styles = StyleSheet.create({
   cols: { flex: 1, flexDirection: 'row', gap: 10 },
   name: { color: colors.text, fontSize: 18, fontWeight: '800' },
   muted: { color: colors.muted, fontSize: 12 },
-  bold: { color: colors.text, fontSize: 13, fontWeight: '700' },
-  perk: { marginTop: 'auto', gap: 4, padding: 8, borderRadius: 12, backgroundColor: colors.panelAlt },
-  quest: {
-    minHeight: 44,
-    borderRadius: 12,
-    backgroundColor: colors.panelAlt,
-    paddingHorizontal: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  questReady: { borderWidth: 1, borderColor: colors.friend },
-  questText: { color: colors.text, fontSize: 13, fontWeight: '600' },
-  done: { color: colors.muted, textDecorationLine: 'line-through' },
-  news: { gap: 6, padding: 10, borderRadius: 12, borderWidth: 1, backgroundColor: colors.panelAlt },
+  bold: { color: colors.text, fontSize: 14, fontWeight: '700' },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  stats: { flexDirection: 'row', gap: 6 },
+  stat: { flex: 1, backgroundColor: colors.panelAlt, borderRadius: 10, paddingVertical: 6, alignItems: 'center' },
+  statLabel: { color: colors.muted, fontSize: 10.5, fontWeight: '600' },
+  statValue: { color: colors.text, fontSize: 18, fontWeight: '800' },
+  empty: { minHeight: 56, borderRadius: 12, backgroundColor: colors.panelAlt, padding: 10, gap: 2, justifyContent: 'center' },
 });

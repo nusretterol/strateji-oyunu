@@ -1,7 +1,14 @@
 import type { Wallet } from '@/components/TopBar';
+import { isPremium, useGame } from '@/game/GameProvider';
 
-// Faz 1'de bu kanca Supabase'deki players tablosundan canlı okuyacak (Realtime abonesi).
-// Şimdilik ekranların çizilebilmesi için örnek değer döndürüyor.
+// Üst çubuktaki enerji / para / altın. Veriler get_me() sonucundan gelir.
 export function useWallet(): Wallet {
-  return { energy: 182, energyMax: 300, money: 12_400_000, gold: 1250 };
+  const { player, config } = useGame();
+  const energyMax = isPremium(player) ? config.energy_max_premium ?? 300 : config.energy_max ?? 200;
+  return {
+    energy: player?.energy ?? 0,
+    energyMax,
+    money: Number(player?.money ?? 0),
+    gold: Number(player?.gold ?? 0),
+  };
 }

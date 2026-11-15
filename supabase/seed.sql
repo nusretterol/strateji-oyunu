@@ -7,7 +7,7 @@ insert into public.game_config (key, value, note) values
   ('perk_low_mult_1', 0.5, null),
   ('perk_low_threshold_2', 50, 'bu seviyeye kadar ayrıca × perk_low_mult_2'),
   ('perk_low_mult_2', 0.5, null),
-  ('perk_money_coef', 230, 'para maliyeti = katsayı × seviye²'),
+  ('perk_money_coef', 30, 'para maliyeti = katsayı × seviye² (31. seviye ≈ 29 B para)'),
   ('perk_gold_coef', 0.003, 'altın maliyeti = yukarı yuvarla(katsayı × seviye²)'),
   ('perk_max', 200, 'perk tavanı'),
   ('perk_rush_gold_per_10min', 1, 'kalan süreyi altınla bitirme: başlayan her 10 dk için'),

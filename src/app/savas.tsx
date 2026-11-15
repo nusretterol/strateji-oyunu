@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/Screen';
+import { ArmyTab, orderText, type ArmyOrder } from '@/features/ArmyTab';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { GameButton, Panel, PanelTitle } from '@/components/ui';
 import { formatAmount, formatGold } from '@/game/format';
@@ -13,7 +14,8 @@ import { formatDuration, useNow } from '@/game/useNow';
 import { supabase } from '@/lib/supabase';
 import { colors, radius } from '@/theme';
 
-type Tab = 'cephe' | 'cephanelik';
+type Tab = 'cephe' | 'ordu' | 'cephanelik';
+const tabLabels: Record<Tab, string> = { cephe: 'Cepheler', ordu: 'Ordu', cephanelik: 'Cephanelik' };
 type Top = { attacker: { nickname: string; damage: number }[]; defender: { nickname: string; damage: number }[] };
 
 function warTitle(w: WarRow) {
@@ -35,14 +37,20 @@ export default function Savas() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<ToastMsg | null>(null);
   const clearToast = useCallback(() => setToast(null), []);
+  const notify = useCallback((text: string, tone: 'reward' | 'error') => setToast({ id: Date.now(), text, tone }), []);
+  const [order, setOrder] = useState<ArmyOrder | null>(null);
+  const [bonus, setBonus] = useState(0);
 
   const load = useCallback(async () => {
-    const { data: d, error } = await supabase.rpc('wars_overview');
+    const [{ data: d, error }, { data: a }] = await Promise.all([supabase.rpc('wars_overview'), supabase.rpc('army_overview')]);
     if (error) {
       setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
       return;
     }
     setData(d as WarsOverview);
+    const army = a as { bonus: number; mine: { order: ArmyOrder | null } | null } | null;
+    setOrder(army?.mine?.order && !army.mine.order.finished ? army.mine.order : null);
+    setBonus(army?.bonus ?? 0);
   }, []);
 
   useFocusEffect(
@@ -76,7 +84,8 @@ export default function Savas() {
   const step = config.work_energy ?? 10;
   const allEnergy = Math.floor(player.energy / step) * step;
   const weaponInfo = data?.weapons.find((w) => w.key === weapon) ?? null;
-  const perHit = (data?.damage_per_10 ?? 0) + (weaponInfo?.damage ?? 0);
+  const ordered = !!order && !!war && order.war_id === war.id && (war.kind === 'training' || order.side === side);
+  const perHit = ((data?.damage_per_10 ?? 0) + (weaponInfo?.damage ?? 0)) * (ordered ? 1 + bonus : 1);
   // Silah seçiliyse vuruş sayısı elindeki silahla sınırlı
   const maxHits = Math.floor(allEnergy / step);
   const weaponHits = weaponInfo ? Math.floor(Number(weaponInfo.have)) : maxHits;
@@ -120,14 +129,14 @@ export default function Savas() {
     <View style={{ flex: 1 }}>
       <Screen section="savas" title="Savaş" subtitle={`${activeCount} açık cephe · 10 enerjide ${formatGold(data?.damage_per_10 ?? 0)} hasar`}>
         <View style={styles.tabs}>
-          {(['cephe', 'cephanelik'] as const).map((t) => (
+          {(['cephe', 'ordu', 'cephanelik'] as const).map((t) => (
             <Pressable
               key={t}
               accessibilityRole="tab"
               accessibilityState={{ selected: tab === t }}
               onPress={() => setTab(t)}
               style={[styles.tab, tab === t && styles.tabActive]}>
-              <Text style={[styles.tabText, tab === t && { color: colors.enemy }]}>{t === 'cephe' ? 'Cepheler' : 'Cephanelik'}</Text>
+              <Text style={[styles.tabText, tab === t && { color: colors.enemy }]}>{tabLabels[t]}</Text>
             </Pressable>
           ))}
         </View>
@@ -136,7 +145,25 @@ export default function Savas() {
           <ActivityIndicator color={colors.enemy} />
         ) : tab === 'cephanelik' ? (
           <Armory data={data} busy={busy} onCraft={craft} />
+        ) : tab === 'ordu' ? (
+          <ArmyTab wars={data.active} notify={notify} onChanged={load} />
         ) : (
+          <View style={{ gap: 10 }}>
+          {order ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setSelectedId(order.war_id);
+                setSide(order.side);
+              }}
+              style={styles.orderBanner}>
+              <Text style={{ color: colors.enemy, fontWeight: '900', fontSize: 12 }}>ORDU EMRİ</Text>
+              <Text style={[styles.bold, { flex: 1 }]} numberOfLines={1}>
+                {orderText(order)}
+              </Text>
+              <Text style={{ color: colors.gold, fontWeight: '800', fontSize: 12 }}>+%{Math.round(bonus * 100)} hasar ›</Text>
+            </Pressable>
+          ) : null}
           <View style={styles.cols}>
             <View style={{ width: 230, gap: 8 }}>
               {data.active.map((w) => {
@@ -239,7 +266,9 @@ export default function Savas() {
                     ))}
                   </View>
 
-                  <Text style={styles.muted}>Her 10 enerji: {formatGold(perHit)} hasar</Text>
+                  <Text style={styles.muted}>
+                    Her 10 enerji: {formatGold(Math.round(perHit))} hasar{ordered ? ` (ordu emri +%${Math.round(bonus * 100)})` : ''}
+                  </Text>
                   <View style={{ flexDirection: 'row', gap: 6 }}>
                     <GameButton style={{ flex: 1 }} tone="enemy" label={`Vur · ${step}`} onPress={() => hit(step)} disabled={busy || hitsCap < 1} />
                     <GameButton
@@ -277,6 +306,7 @@ export default function Savas() {
                 <Text style={styles.muted}>Açık savaş yok.</Text>
               </Panel>
             )}
+          </View>
           </View>
         )}
       </Screen>
@@ -425,6 +455,17 @@ const styles = StyleSheet.create({
   },
   sideText: { fontWeight: '800', fontSize: 13 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  orderBanner: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    borderRadius: radius.md,
+    borderWidth: 2,
+    borderColor: colors.enemy,
+    backgroundColor: colors.panel,
+  },
   chip: { minHeight: 38, paddingHorizontal: 10, borderRadius: 10, borderWidth: 2, borderColor: colors.line, justifyContent: 'center' },
   chipText: { fontSize: 12, fontWeight: '800' },
 });

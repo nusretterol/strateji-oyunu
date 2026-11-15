@@ -294,6 +294,42 @@ select public.declare_war((select id from public.regions where name = 'Ankara'))
 select jsonb_array_length(public.wars_overview()->'active') as acik_savas;
 select jsonb_array_length(public.war_top(:devrim_id)->'attacker') as siralama;
 reset role;
+
+-- 15) Ordu: kur, katıl, emir, emre uyana bonus, komutan ayrılınca devir
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.create_army('Kartallar', 'Önce vatan') as ordu_id \gset
+do $$ begin
+  perform public.create_army('İkinci', null);
+  raise exception 'HATA: iki orduya girildi';
+exception when others then
+  if sqlerrm <> 'önce ordundan ayrıl' then raise; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.join_army(:ordu_id);
+do $$ begin
+  perform public.set_army_order((select id from public.wars where kind = 'training'), 'attacker');
+  raise exception 'HATA: asker emir verdi';
+exception when others then
+  if sqlerrm <> 'yalnız komutan emir verir' then raise; end if;
+end $$;
+reset role;
+select private.admin_refill_energy('Isci');
+set role authenticated;
+select (public.hit_war((select id from public.wars where kind = 'training'), 'attacker', 10)->>'damage')::int as emirsiz;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.set_army_order((select id from public.wars where kind = 'training'), 'attacker');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select (public.hit_war((select id from public.wars where kind = 'training'), 'attacker', 10)->>'damage')::int as emirli;
+select public.army_overview()->'mine'->>'total_damage' as ordu_hasari,
+       jsonb_array_length(public.army_overview()->'mine'->'members') as asker;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.leave_army();
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select (public.army_overview()->'mine'->>'is_commander') as isci_komutan;
+select public.leave_army();
+reset role;
+select count(*) as kalan_ordu from public.armies;
 set role authenticated;
 -- 9) Başka oyuncunun herkese açık bilgisi görünür, bakiyesi görünmez
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);

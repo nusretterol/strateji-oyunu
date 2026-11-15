@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { GameButton } from '@/components/ui';
+import { Field } from '@/features/LoginScreen';
+import { passwordProblem } from '@/features/SetPasswordScreen';
 import { errorText, useGame } from '@/game/GameProvider';
 import type { Region } from '@/game/types';
 import { supabase } from '@/lib/supabase';
@@ -22,6 +24,8 @@ export function CreateCharacterScreen() {
   const [regions, setRegions] = useState<Region[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [nickname, setNickname] = useState('');
+  const [password, setPassword] = useState('');
+  const [again, setAgain] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,8 +41,13 @@ export function CreateCharacterScreen() {
   async function create() {
     setError(null);
     const name = nickname.trim();
-    if (name.length < 3 || name.length > 20) {
-      setError('Takma ad 3–20 karakter olmalı.');
+    if (!/^[A-Za-z0-9_çğıöşüÇĞİÖŞÜ]{3,20}$/.test(name)) {
+      setError('Kullanıcı adı 3–20 karakter olmalı; harf, rakam ve alt çizgi kullanabilirsin.');
+      return;
+    }
+    const pw = passwordProblem(password, again);
+    if (pw) {
+      setError(pw);
       return;
     }
     if (!selected) {
@@ -46,10 +55,23 @@ export function CreateCharacterScreen() {
       return;
     }
     setBusy(true);
+    const { data: free } = await supabase.rpc('username_available', { p_username: name });
+    if (free === false) {
+      setBusy(false);
+      setError('Bu kullanıcı adı alınmış.');
+      return;
+    }
+    // Önce şifre: böylece hesap her cihazdan kullanıcı adı + şifreyle açılabilir.
+    const { error: pe } = await supabase.auth.updateUser({ password });
+    if (pe) {
+      setBusy(false);
+      setError(errorText(pe));
+      return;
+    }
     const { error: e } = await supabase.rpc('create_player', { p_nickname: name, p_home_region: selected });
     setBusy(false);
     if (e) {
-      setError(e.message.includes('players_nickname_key') ? 'Bu takma ad alınmış.' : errorText(e));
+      setError(/nickname/.test(e.message) ? 'Bu kullanıcı adı alınmış.' : errorText(e));
       return;
     }
     await refresh();
@@ -60,19 +82,11 @@ export function CreateCharacterScreen() {
     <View style={styles.wrap}>
       <View style={styles.left}>
         <Text style={styles.step}>ADIM 1 / 5</Text>
-        <Text style={styles.hero}>Vatanını seç</Text>
-        <Text style={styles.sub}>Vatanını savunurken ek hasar alırsın. Sonra istediğin zaman taşınabilirsin.</Text>
-        <Text style={styles.label}>Takma adın</Text>
-        <TextInput
-          accessibilityLabel="Takma ad"
-          value={nickname}
-          onChangeText={setNickname}
-          maxLength={20}
-          autoCapitalize="none"
-          placeholder="3–20 karakter"
-          placeholderTextColor={colors.faint}
-          style={styles.input}
-        />
+        <Text style={styles.hero}>Hesabını oluştur</Text>
+        <Text style={styles.sub}>Kullanıcı adın ve şifrenle her cihazdan giriş yapacaksın. Vatanını savunurken ek hasar alırsın.</Text>
+        <Field label="Kullanıcı adın (oyunda görünen ad)" value={nickname} onChange={setNickname} autoComplete="username" />
+        <Field label="Şifre (en az 8 karakter, harf ve rakam)" value={password} onChange={setPassword} secure autoComplete="new-password" />
+        <Field label="Şifre tekrar" value={again} onChange={setAgain} secure autoComplete="new-password" />
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <GameButton
           label={busy ? 'Oluşturuluyor…' : chosen ? `${chosen.name}'da başla` : 'Vatan seç'}

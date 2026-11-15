@@ -9,6 +9,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Rail } from '@/components/Rail';
 import { CreateCharacterScreen } from '@/features/CreateCharacterScreen';
 import { LoginScreen } from '@/features/LoginScreen';
+import { SetPasswordScreen } from '@/features/SetPasswordScreen';
 import { GameProvider, useGame } from '@/game/GameProvider';
 import { colors } from '@/theme';
 
@@ -16,7 +17,7 @@ SplashScreen.preventAutoHideAsync();
 
 // Oturum yoksa giriş, karakter yoksa vatan seçimi, ikisi de varsa oyun.
 function Gate() {
-  const { ready, session, player } = useGame();
+  const { ready, session, player, needsPassword } = useGame();
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
@@ -30,6 +31,7 @@ function Gate() {
     );
   }
   if (!session) return <LoginScreen />;
+  if (needsPassword) return <SetPasswordScreen />;
   if (!player) return <CreateCharacterScreen />;
   return (
     <View style={styles.row}>

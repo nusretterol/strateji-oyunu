@@ -13,6 +13,9 @@ type GameState = {
   config: Record<string, number>;
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
+  // Şifre sıfırlama akışında kod doğrulanınca yeni şifre ekranını göstermek için.
+  needsPassword: boolean;
+  setNeedsPassword: (v: boolean) => void;
 };
 
 const GameContext = createContext<GameState | null>(null);
@@ -30,6 +33,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [perk, setPerk] = useState<PerkTraining | null>(null);
   const [region, setRegion] = useState<Region | null>(null);
   const [config, setConfig] = useState<Record<string, number>>({});
+  const [needsPassword, setNeedsPassword] = useState(false);
 
   const refresh = useCallback(async () => {
     const { data: s } = await supabase.auth.getSession();
@@ -93,8 +97,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ ready, session, player, perk, region, config, refresh, signOut }),
-    [ready, session, player, perk, region, config, refresh, signOut],
+    () => ({ ready, session, player, perk, region, config, refresh, signOut, needsPassword, setNeedsPassword }),
+    [ready, session, player, perk, region, config, refresh, signOut, needsPassword],
   );
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
 }

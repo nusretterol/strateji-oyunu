@@ -28,7 +28,7 @@ export const sections = {
   perkler: { label: 'PERKLER', color: colors.xp },
   savas: { label: 'SAVAŞ', color: colors.enemy },
   siyaset: { label: 'SİYASET', color: colors.gold },
-  pazar: { label: 'PAZAR', color: colors.shop },
+  pazar: { label: 'EKONOMİ', color: colors.shop },
 } as const;
 
 export type SectionKey = keyof typeof sections;

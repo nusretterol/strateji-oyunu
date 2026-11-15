@@ -22,14 +22,21 @@ do $$ begin
 exception when insufficient_privilege then null;
 end $$;
 
--- 3) Çalışma: enerji düşer, para ve altın gelir, deftere yazılır
-select public.do_work() as is1;
+-- 3) Çalışma: yeni oyuncu devlet altın madeninde işe başlamış; enerji düşer, altın maaş gelir
+select f.name, f.owner_id is null as devlet from public.factories f where f.id = (select factory_id from public.get_me());
+select public.work(10) as is1;
+do $$ begin
+  perform public.work(15);
+  raise exception 'HATA: 10un katı olmayan enerjiyle çalışıldı';
+exception when others then
+  if sqlerrm not like 'enerji % katı olmalı' then raise; end if;
+end $$;
 select energy, money, gold, xp from public.get_me();
 select currency, amount, balance_after, reason from public.ledger order by id;
 
 -- 4) Enerji bitince çalışılamaz
 do $$ declare i int; begin
-  for i in 1..30 loop perform public.do_work(); end loop;
+  for i in 1..30 loop perform public.work(10); end loop;
   raise exception 'HATA: enerji bitince de çalışılabildi';
 exception when others then
   if sqlerrm <> 'yetersiz enerji' then raise; end if;
@@ -75,6 +82,69 @@ exception when others then
 end $$;
 select count(*) as acik_egitim from public.perk_training;
 
+
+-- 10) Fabrikalar: kurma, başka oyuncunun çalışması, paylaşım, yükseltme, rezerv
+reset role;
+select * from private.admin_grant('Nusret', 2000000, 100, 'test');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+do $$ begin
+  perform public.build_factory('uranium', 'Olmaz Madeni', 40);
+  raise exception 'HATA: kaynağı olmayan bölgede fabrika kuruldu';
+exception when others then
+  if sqlerrm <> 'bu bölgede bu kaynak yok' then raise; end if;
+end $$;
+do $$ begin
+  perform public.build_factory('oil', 'Açgözlü Petrol', 95);
+  raise exception 'HATA: vergiyi aşan maaş oranı kabul edildi';
+exception when others then
+  if sqlerrm <> 'maaş oranı geçersiz' then raise; end if;
+end $$;
+select public.build_factory('oil', 'Nusret Petrol', 50) as fabrika_id \gset
+select money, gold from public.get_me();
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select nickname from public.create_player('Isci', (select id from public.regions where name = 'İstanbul'));
+select public.join_factory(:fabrika_id);
+select public.work(20) as isci_calisti;
+select money from public.get_me();
+do $$ begin
+  perform public.set_factory_wage((select id from public.factories where name = 'Nusret Petrol'), 10);
+  raise exception 'HATA: başkasının fabrikasında maaş değişti';
+exception when others then
+  if sqlerrm <> 'bu fabrika senin değil' then raise; end if;
+end $$;
+do $$ begin
+  perform 1 from public.player_resources where player_id = '00000000-0000-0000-0000-000000000001';
+  if found then raise exception 'HATA: başkasının deposu okunabildi'; end if;
+end $$;
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select resource, amount from public.player_resources;
+select public.upgrade_factory(:fabrika_id) as yeni_seviye;
+select jsonb_array_length(public.economy_overview()->'factories') as bolge_fabrika_sayisi;
+
+reset role;
+select item, amount from public.state_budget order by item;
+-- Paylaşım tutarlılığı: üretim = maaş + vergi + sahip payı
+select (l.ref->>'units')::numeric as uretim from public.ledger l where reason = 'factory_output' order by id desc limit 1;
+-- Kaynak defteri tutarlılığı
+select bool_and(pr.amount = (select sum(amount) from public.ledger l where l.player_id = pr.player_id and l.currency = pr.resource)) as depo_tutarli
+from public.player_resources pr;
+-- Rezerv bitince üretim kısılır, sonra durur
+update public.region_resources set reserve = 0.5, refilled_on = (now() at time zone 'Europe/Istanbul')::date
+  where resource = 'oil' and region_id = (select id from public.regions where name = 'İstanbul');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select (public.work(10)->>'units')::numeric as kisik_uretim;
+do $$ begin
+  perform public.work(10);
+  raise exception 'HATA: rezerv bitince de üretildi';
+exception when others then
+  if sqlerrm <> 'bölgede bu kaynak bugünlük tükendi' then raise; end if;
+end $$;
+reset role;
+set role authenticated;
 -- 9) Başka oyuncunun herkese açık bilgisi görünür, bakiyesi görünmez
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 select nickname, level from public.players;

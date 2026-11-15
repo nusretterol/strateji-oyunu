@@ -14,8 +14,8 @@ import { colors } from '@/theme';
 
 const descriptions: Record<PerkTraining['perk'], string> = {
   strength: 'Savaş hasarının ana kaynağı.',
-  education: 'İş deneyimi tavanını yükseltir.',
-  endurance: 'İş ve savaşta enerji harcamasını azaltır.',
+  education: 'Siyaset ve devlet görevlerinde gerekli.',
+  endurance: 'Fabrikada üretimini ve maaşını artırır.',
 };
 
 export default function Perkler() {

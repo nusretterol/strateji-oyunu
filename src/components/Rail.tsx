@@ -14,7 +14,7 @@ const routes: { key: SectionKey; href: Href; icon: IconName }[] = [
   { key: 'perkler', href: '/perkler', icon: 'star' },
   { key: 'savas', href: '/savas', icon: 'flame' },
   { key: 'siyaset', href: '/siyaset', icon: 'business' },
-  { key: 'pazar', href: '/pazar', icon: 'bag-handle' },
+  { key: 'pazar', href: '/pazar', icon: 'construct' },
 ];
 
 export function activeSection(pathname: string): SectionKey | null {

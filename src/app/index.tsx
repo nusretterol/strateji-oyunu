@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/Screen';
@@ -7,7 +7,7 @@ import { Toast, type ToastMsg } from '@/components/Toast';
 import { GameButton, Panel, PanelTitle, ProgressBar } from '@/components/ui';
 import { formatAmount } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
-import { perkNames } from '@/game/types';
+import { perkNames, resourceNames, resourceUnits, type ResourceKey } from '@/game/types';
 import { formatDuration, useNow } from '@/game/useNow';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
@@ -18,22 +18,39 @@ export default function AnaUs() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<ToastMsg | null>(null);
   const clearToast = useCallback(() => setToast(null), []);
+  const [workplace, setWorkplace] = useState<{ name: string; resource: ResourceKey; region_id: number } | null>(null);
+  const factoryId = player?.factory_id ?? null;
+
+  useEffect(() => {
+    if (!factoryId) {
+      setWorkplace(null);
+      return;
+    }
+    supabase
+      .from('factories')
+      .select('name,resource,region_id')
+      .eq('id', factoryId)
+      .single()
+      .then(({ data }) => setWorkplace((data as typeof workplace) ?? null));
+  }, [factoryId]);
 
   if (!player) return null;
   const xpNeed = player.level * (config.xp_per_level ?? 100);
   const workEnergy = config.work_energy ?? 10;
 
-  async function work() {
+  const allEnergy = Math.floor(player.energy / workEnergy) * workEnergy;
+
+  async function work(energy: number) {
     setBusy(true);
-    const { data, error } = await supabase.rpc('do_work');
+    const { data, error } = await supabase.rpc('work', { p_energy: energy });
     setBusy(false);
     if (error) {
       setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
       return;
     }
-    const r = data as { money: number; gold: number };
-    const goldPart = Number(r.gold) > 0 ? ` · +${String(r.gold).replace('.', ',')} altın` : '';
-    setToast({ id: Date.now(), text: `+${formatAmount(r.money)} para${goldPart}`, tone: 'reward' });
+    const r = data as { wage_money: number; wage_gold: number; xp: number };
+    const pay = Number(r.wage_gold) > 0 ? `+${formatAmount(r.wage_gold)} altın` : `+${formatAmount(r.wage_money)} para`;
+    setToast({ id: Date.now(), text: `${pay} · +${r.xp} XP`, tone: 'reward' });
     await refresh();
   }
 
@@ -109,12 +126,34 @@ export default function AnaUs() {
               </Pressable>
             )}
             <View style={{ flex: 1 }} />
-            <Text style={styles.muted}>Altın madeni · bölge rezervi bitene kadar altın da verir</Text>
-            <GameButton
-              label={busy ? '…' : `Çalış · ${workEnergy} enerji`}
-              onPress={work}
-              disabled={busy || player.energy < workEnergy}
-            />
+            {workplace ? (
+              <Pressable accessibilityRole="button" onPress={() => router.navigate('/pazar')}>
+                <Text style={styles.muted}>
+                  İşyerin: <Text style={styles.bold}>{workplace.name}</Text> · {resourceNames[workplace.resource]} ({resourceUnits[workplace.resource]})
+                  {workplace.region_id !== player.region_id ? ' · başka bölgede, yeni iş bul' : ''} ›
+                </Text>
+              </Pressable>
+            ) : (
+              <Pressable accessibilityRole="button" onPress={() => router.navigate('/pazar')} style={styles.empty}>
+                <Text style={styles.muted}>Bir fabrikada çalışmıyorsun.</Text>
+                <Text style={[styles.bold, { color: colors.shop }]}>Fabrika seç ›</Text>
+              </Pressable>
+            )}
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <GameButton
+                style={{ flex: 1 }}
+                label={busy ? '…' : `Çalış · ${workEnergy} enerji`}
+                onPress={() => work(workEnergy)}
+                disabled={busy || !workplace || player.energy < workEnergy}
+              />
+              <GameButton
+                style={{ flex: 1 }}
+                tone="xp"
+                label={`Tümü · ${allEnergy} enerji`}
+                onPress={() => work(allEnergy)}
+                disabled={busy || !workplace || allEnergy < workEnergy * 2}
+              />
+            </View>
           </Panel>
 
           <Panel style={{ width: 230 }}>

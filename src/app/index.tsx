@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { GameButton, Panel, PanelTitle, ProgressBar } from '@/components/ui';
+import { formatAmount } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { perkNames } from '@/game/types';
 import { formatDuration, useNow } from '@/game/useNow';
@@ -32,7 +33,7 @@ export default function AnaUs() {
     }
     const r = data as { money: number; gold: number };
     const goldPart = Number(r.gold) > 0 ? ` · +${String(r.gold).replace('.', ',')} altın` : '';
-    setToast({ id: Date.now(), text: `+${Number(r.money).toLocaleString('tr-TR')} para${goldPart}`, tone: 'reward' });
+    setToast({ id: Date.now(), text: `+${formatAmount(r.money)} para${goldPart}`, tone: 'reward' });
     await refresh();
   }
 
@@ -74,7 +75,7 @@ export default function AnaUs() {
             <Text style={styles.muted}>Seviye {player.level}</Text>
             <ProgressBar value={player.xp / xpNeed} color={colors.xp} height={10} />
             <Text style={styles.muted}>
-              {player.xp.toLocaleString('tr-TR')} / {xpNeed.toLocaleString('tr-TR')} XP
+              {formatAmount(player.xp)} / {formatAmount(xpNeed)} XP
             </Text>
             <View style={styles.stats}>
               <Stat label="Güç" value={player.strength} />

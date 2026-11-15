@@ -3,10 +3,12 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
-import { GameButton, Panel } from '@/components/ui';
+import { GameButton, Panel, ProgressBar } from '@/components/ui';
+import { formatAmount } from '@/game/format';
 import { errorText, isPremium, useGame } from '@/game/GameProvider';
 import { humanDuration, perkQuote } from '@/game/perkQuote';
 import { perkNames, type PerkTraining } from '@/game/types';
+import { formatDuration, useNow } from '@/game/useNow';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
@@ -18,6 +20,7 @@ const descriptions: Record<PerkTraining['perk'], string> = {
 
 export default function Perkler() {
   const { player, perk, region, config, refresh } = useGame();
+  const now = useNow();
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<ToastMsg | null>(null);
   const clearToast = useCallback(() => setToast(null), []);
@@ -25,6 +28,11 @@ export default function Perkler() {
 
   const premium = isPremium(player);
   const edu = region?.education_index ?? 5;
+
+  const left = perk ? new Date(perk.ends_at).getTime() - now : 0;
+  const total = perk ? new Date(perk.ends_at).getTime() - new Date(perk.started_at).getTime() : 1;
+  // Sunucudaki rush_perk ile aynı hesap: başlayan her 10 dakika için ayardaki kadar altın.
+  const rushCost = Math.max(1, Math.ceil(left / 600_000)) * (config.perk_rush_gold_per_10min ?? 1);
 
   async function start(p: PerkTraining['perk'], paidWith: 'money' | 'gold') {
     setBusy(true);
@@ -35,6 +43,18 @@ export default function Perkler() {
       return;
     }
     setToast({ id: Date.now(), text: `${perkNames[p]} eğitimi başladı`, tone: 'reward' });
+    await refresh();
+  }
+
+  async function rush() {
+    setBusy(true);
+    const { data, error } = await supabase.rpc('rush_perk');
+    setBusy(false);
+    if (error) {
+      setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
+      return;
+    }
+    setToast({ id: Date.now(), text: `Eğitim tamamlandı · −${formatAmount(Number(data))} altın`, tone: 'reward' });
     await refresh();
   }
 
@@ -55,19 +75,30 @@ export default function Perkler() {
                 </View>
                 <Text style={styles.muted}>{descriptions[p]}</Text>
                 <View style={{ flex: 1 }} />
-                {training ? (
-                  <Text style={[styles.bold, { color: colors.xp }]}>Eğitimde → {perk?.target_level}</Text>
+                {training && perk ? (
+                  left > 0 ? (
+                    <View style={styles.training}>
+                      <View style={styles.rowBetween}>
+                        <Text style={[styles.bold, { color: colors.xp }]}>Eğitimde → {perk.target_level}</Text>
+                        <Text style={styles.timer}>{formatDuration(left)}</Text>
+                      </View>
+                      <ProgressBar value={1 - left / total} color={colors.xp} height={10} />
+                      <GameButton tone="gold" label={`Altınla bitir · ${formatAmount(rushCost)} altın`} onPress={rush} disabled={busy} />
+                    </View>
+                  ) : (
+                    <GameButton tone="xp" label={`Eğitim bitti · ${perk.target_level}. seviyeyi al`} onPress={refresh} disabled={busy} />
+                  )
                 ) : (
                   <>
                     <GameButton
                       tone="friend"
-                      label={`Para · ${humanDuration(money.seconds)} · ${(money.money / 1000).toLocaleString('tr-TR')} B`}
+                      label={`Para · ${humanDuration(money.seconds)} · ${formatAmount(money.money)}`}
                       onPress={() => start(p, 'money')}
                       disabled={busy || !!perk}
                     />
                     <GameButton
                       tone="gold"
-                      label={`Altın · ${humanDuration(gold.seconds)} · ${gold.gold} altın`}
+                      label={`Altın · ${humanDuration(gold.seconds)} · ${formatAmount(gold.gold)} altın`}
                       onPress={() => start(p, 'gold')}
                       disabled={busy || !!perk}
                     />
@@ -77,7 +108,7 @@ export default function Perkler() {
             );
           })}
         </View>
-        {perk ? <Text style={styles.muted}>Aynı anda tek perk eğitilir. Bitince yenisini başlatabilirsin.</Text> : null}
+        {perk ? <Text style={styles.muted}>Aynı anda tek perk eğitilir. Bitince ya da altınla bitirince yenisini başlatabilirsin.</Text> : null}
       </Screen>
       <Toast msg={toast} onDone={clearToast} />
     </View>
@@ -92,4 +123,6 @@ const styles = StyleSheet.create({
   level: { color: colors.text, fontSize: 28, fontWeight: '800' },
   muted: { color: colors.muted, fontSize: 12 },
   bold: { color: colors.text, fontSize: 14, fontWeight: '700' },
+  training: { gap: 8 },
+  timer: { color: colors.text, fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] },
 });

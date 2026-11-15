@@ -2,14 +2,11 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ProgressBar } from '@/components/ui';
+import { formatAmount } from '@/game/format';
 import { colors } from '@/theme';
 
 export type Wallet = { energy: number; energyMax: number; money: number; gold: number };
 
-export function formatShort(n: number) {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace('.', ',')} M`;
-  return n.toLocaleString('tr-TR');
-}
 
 // Her ekranın üst çubuğu: bölüm adı solda, enerji / para / altın sağda.
 export function TopBar({ title, subtitle, accent, wallet }: { title: string; subtitle: string; accent: string; wallet: Wallet }) {
@@ -29,10 +26,10 @@ export function TopBar({ title, subtitle, accent, wallet }: { title: string; sub
         <ProgressBar value={wallet.energy / wallet.energyMax} color={colors.friend} height={6} />
       </View>
       <View style={styles.chip}>
-        <Text style={styles.chipText}>{formatShort(wallet.money)}</Text>
+        <Text style={styles.chipText}>{formatAmount(wallet.money)}</Text>
       </View>
       <View style={[styles.chip, { backgroundColor: colors.goldBg, paddingRight: 3 }]}>
-        <Text style={[styles.chipText, { color: colors.gold }]}>{wallet.gold.toLocaleString('tr-TR')} altın</Text>
+        <Text style={[styles.chipText, { color: colors.gold }]}>{formatAmount(wallet.gold)} altın</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Altın satın al"

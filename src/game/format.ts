@@ -1,0 +1,27 @@
+// Büyük sayıları kısaltır: 1.250 · 12,5 B (bin) · 3,4 M (milyon) · 7,1 Mr (milyar) · 2,3 T (trilyon).
+// 10.000'in altı tam yazılır; üstü bir ondalıkla kısaltılır. Türkçe ondalık virgülü kullanılır.
+const units: [number, string][] = [
+  [1e12, 'T'],
+  [1e9, 'Mr'],
+  [1e6, 'M'],
+  [1e3, 'B'],
+];
+
+export function formatAmount(value: number | string, opts: { decimals?: number } = {}): string {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '0';
+  const abs = Math.abs(n);
+  if (abs < 10_000) {
+    return n.toLocaleString('tr-TR', { maximumFractionDigits: opts.decimals ?? 2 });
+  }
+  // Küçükten büyüğe dene; yuvarlanınca 1000'e ulaşan değer bir üst birime geçer (999.999 -> 1 M).
+  for (const [size, suffix] of [...units].reverse()) {
+    const short = n / size;
+    const digits = Math.abs(short) >= 100 ? 0 : 1;
+    const rounded = Number(short.toFixed(digits));
+    if (Math.abs(rounded) < 1000 || suffix === 'T') {
+      return `${rounded.toLocaleString('tr-TR', { maximumFractionDigits: digits })} ${suffix}`;
+    }
+  }
+  return n.toLocaleString('tr-TR');
+}

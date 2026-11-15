@@ -1,5 +1,6 @@
+import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
@@ -20,6 +21,10 @@ export default function Harita() {
   const now = useNow();
   const [ids, setIds] = useState<Record<string, number>>({});
   const [scores, setScores] = useState<Record<string, number>>({});
+  const [regionState, setRegionState] = useState<Record<string, number | null>>({});
+  const [states, setStates] = useState<{ id: number; name: string; color: string }[]>([]);
+  const [warRegions, setWarRegions] = useState<string[]>([]);
+  const [mode, setMode] = useState<'dev' | 'state'>('dev');
   const [selected, setSelected] = useState<string | null>(null);
   const [info, setInfo] = useState<RegionInfo | null>(null);
   const [busy, setBusy] = useState(false);
@@ -27,17 +32,31 @@ export default function Harita() {
   const clearToast = useCallback(() => setToast(null), []);
   const arrivedRef = useRef(false);
 
-  // İl adı → veritabanı kimliği
-  useEffect(() => {
-    supabase
-      .from('regions')
-      .select('id,name,dev_score')
-      .then(({ data }) => {
-        const rows = (data ?? []) as { id: number; name: string; dev_score: number }[];
-        setIds(Object.fromEntries(rows.map((r) => [r.name, r.id])));
-        setScores(Object.fromEntries(rows.map((r) => [r.name, r.dev_score])));
-      });
+  // İller, devletler ve savaş olan iller (sahiplik savaşla değişir, o yüzden tazelenebilir)
+  const loadWorld = useCallback(async () => {
+    const [{ data: regs }, { data: sts }, { data: wars }] = await Promise.all([
+      supabase.from('regions').select('id,name,dev_score,state_id'),
+      supabase.from('states').select('id,name,color'),
+      supabase.from('wars').select('region_id').is('finished_at', null).not('region_id', 'is', null),
+    ]);
+    const rows = (regs ?? []) as { id: number; name: string; dev_score: number; state_id: number | null }[];
+    setIds(Object.fromEntries(rows.map((r) => [r.name, r.id])));
+    setScores(Object.fromEntries(rows.map((r) => [r.name, r.dev_score])));
+    setRegionState(Object.fromEntries(rows.map((r) => [r.name, r.state_id])));
+    setStates((sts ?? []) as { id: number; name: string; color: string }[]);
+    const warIds = new Set(((wars ?? []) as { region_id: number }[]).map((w) => w.region_id));
+    setWarRegions(rows.filter((r) => warIds.has(r.id)).map((r) => r.name));
   }, []);
+
+  useEffect(() => {
+    loadWorld();
+  }, [loadWorld]);
+
+  const fills = useMemo(() => {
+    if (mode === 'dev') return Object.fromEntries(Object.entries(scores).map(([n, sc]) => [n, devColor(sc)]));
+    const byId = Object.fromEntries(states.map((st) => [st.id, st.color]));
+    return Object.fromEntries(Object.entries(regionState).map(([n, sid]) => [n, sid ? byId[sid] ?? colors.panelAlt : colors.faint]));
+  }, [mode, scores, regionState, states]);
 
   const names = useMemo(() => Object.fromEntries(Object.entries(ids).map(([n, id]) => [id, n])), [ids]);
   const destination = player?.travel_to ? names[player.travel_to] ?? null : null;
@@ -93,8 +112,21 @@ export default function Harita() {
       return;
     }
     setToast({ id: Date.now(), text: ok(data), tone: 'reward' });
-    await refresh();
+    await Promise.all([refresh(), loadWorld()]);
     if (selected) loadInfo(selected);
+  }
+
+  async function startWar(fn: 'declare_war' | 'start_revolution', args: Record<string, unknown>, ok: string) {
+    setBusy(true);
+    const { data, error } = await supabase.rpc(fn, args);
+    setBusy(false);
+    if (error) {
+      setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
+      return;
+    }
+    await refresh();
+    router.navigate({ pathname: '/savas', params: { war: String(data) } });
+    setToast({ id: Date.now(), text: ok, tone: 'reward' });
   }
 
   const traveling = !!player.travel_to && arrivesAt > now;
@@ -112,21 +144,39 @@ export default function Harita() {
         scroll={false}>
         <View style={styles.cols}>
           <View style={{ flex: 1, gap: 4 }}>
-            <View style={styles.legend} accessibilityLabel="Gelişmişlik renkleri">
-              {devLevels.map((l) => (
-                <View key={l.score} style={styles.legendItem}>
-                  <View style={[styles.legendSwatch, { backgroundColor: l.color }]}>
-                    <Text style={styles.legendNum}>{l.score}</Text>
-                  </View>
-                  <Text style={styles.small}>{l.label}</Text>
-                </View>
+            <View style={styles.legend}>
+              {(['dev', 'state'] as const).map((m) => (
+                <Pressable
+                  key={m}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: mode === m }}
+                  onPress={() => setMode(m)}
+                  style={[styles.mode, mode === m && styles.modeActive]}>
+                  <Text style={[styles.modeText, mode === m && { color: colors.money }]}>{m === 'dev' ? 'Gelişmişlik' : 'Devletler'}</Text>
+                </Pressable>
               ))}
+              {mode === 'dev'
+                ? devLevels.map((l) => (
+                    <View key={l.score} style={styles.legendItem}>
+                      <View style={[styles.legendSwatch, { backgroundColor: l.color }]}>
+                        <Text style={styles.legendNum}>{l.score}</Text>
+                      </View>
+                      <Text style={styles.small}>{l.label}</Text>
+                    </View>
+                  ))
+                : states.map((st) => (
+                    <View key={st.id} style={styles.legendItem}>
+                      <View style={[styles.legendSwatch, { backgroundColor: st.color }]} />
+                      <Text style={styles.small}>{st.name}</Text>
+                    </View>
+                  ))}
             </View>
             <MapView
               current={region?.name ?? null}
               selected={selected}
               destination={destination}
-              scores={scores}
+              fills={fills}
+              marked={warRegions}
               onSelect={select}
             />
             <Text style={styles.attrib}>İki parmakla yakınlaştır, il adları görünsün · Harita verisi © OpenStreetMap katkıcıları</Text>
@@ -195,6 +245,29 @@ export default function Harita() {
                   Komşular: {info.neighbors.join(', ')}
                 </Text>
 
+                {info.war_id ? (
+                  <GameButton
+                    tone="enemy"
+                    label="Bu ilde savaş var · Savaşa git"
+                    onPress={() => router.navigate({ pathname: '/savas', params: { war: String(info.war_id) } })}
+                  />
+                ) : null}
+                {info.can_attack ? (
+                  <GameButton
+                    tone="enemy"
+                    label={`Savaş ilan et · ${formatAmount(config.war_declare_gold ?? 20)} altın (bütçe)`}
+                    onPress={() => startWar('declare_war', { p_region: info.id }, `${info.name} cephesi açıldı`)}
+                    disabled={busy}
+                  />
+                ) : null}
+                {info.can_revolt ? (
+                  <GameButton
+                    tone="gold"
+                    label={`Devrim başlat · ${formatAmount(config.revolution_gold ?? 50)} altın`}
+                    onPress={() => startWar('start_revolution', {}, `${info.name} devrimi başladı`)}
+                    disabled={busy || player.gold < (config.revolution_gold ?? 50)}
+                  />
+                ) : null}
                 {here ? (
                   <View style={styles.hereBox}>
                     <Text style={{ color: colors.friend, fontWeight: '800' }}>Buradasın</Text>
@@ -240,6 +313,9 @@ const styles = StyleSheet.create({
   small: { color: colors.faint, fontSize: 11 },
   attrib: { color: colors.faint, fontSize: 10 },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' },
+  mode: { minHeight: 32, paddingHorizontal: 10, borderRadius: 999, borderWidth: 2, borderColor: colors.line, justifyContent: 'center' },
+  modeActive: { borderColor: colors.money, backgroundColor: colors.panel },
+  modeText: { color: colors.muted, fontSize: 12, fontWeight: '800' },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   legendSwatch: { width: 18, height: 18, borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
   legendNum: { color: colors.bg, fontSize: 11, fontWeight: '900' },

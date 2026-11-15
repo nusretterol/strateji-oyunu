@@ -229,6 +229,71 @@ exception when others then
   if sqlerrm <> 'enerji zaten dolu' then raise; end if;
 end $$;
 reset role;
+
+-- 14) Savaş: eğitim, silah üretimi, devrim, yeni devlet, savaş ilanı
+reset role;
+update public.states set leader_id = '00000000-0000-0000-0000-000000000001' where name = 'Türkiye';
+select private.change_item('00000000-0000-0000-0000-000000000001', 'oil', 100, 'test');
+select private.change_item('00000000-0000-0000-0000-000000000001', 'ore', 100, 'test');
+select private.admin_refill_energy('Nusret');
+select gold from private.admin_grant('Isci', 0, 100, 'test');
+select private.admin_refill_energy('Isci');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.hit_war((select id from public.wars where kind = 'training'), 'attacker', 10) as egitim;
+select public.craft_weapon('tanks', 2) as uretim;
+do $$ begin
+  perform public.craft_weapon('aircraft', 50);
+  raise exception 'HATA: kaynak yokken uçak üretildi';
+exception when others then
+  if sqlerrm not in ('yetersiz kaynak', 'yetersiz bakiye') then raise; end if;
+end $$;
+do $$ begin
+  perform public.start_revolution();
+  raise exception 'HATA: devlet yöneticisi devrim başlattı';
+exception when others then
+  if sqlerrm <> 'devlet yöneticisi devrim başlatamaz' then raise; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select (public.region_info((select id from public.regions where name = 'Ankara'))->>'can_revolt') as devrim_yapabilir;
+select public.start_revolution() as devrim_id \gset
+select (public.hit_war(:devrim_id, 'attacker', 200)->>'damage')::int > 0 as devrimci_vurdu;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.hit_war(:devrim_id, 'defender', 10, 'tanks') as tankla_savunma;
+select amount as kalan_tank from public.player_resources where resource = 'tanks';
+reset role;
+update public.wars set ends_at = now() - interval '1 second' where id = :devrim_id;
+set role authenticated;
+select jsonb_array_length(public.wars_overview()->'recent') as biten;
+reset role;
+select w.winner, s.name as yeni_devlet, s.leader_id = '00000000-0000-0000-0000-000000000002' as isci_lider
+from public.wars w join public.regions g on g.id = w.region_id join public.states s on s.id = g.state_id where w.id = :devrim_id;
+select (select name from public.regions where id = capital_region_id) as turkiye_baskenti from public.states where name = 'Türkiye';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+do $$ begin
+  perform public.declare_war((select id from public.regions where name = 'Kırıkkale'));
+  raise exception 'HATA: bütçesiz savaş ilan edildi';
+exception when others then
+  if sqlerrm not like 'devlet bütçesinde yeterli altın yok%' then raise; end if;
+end $$;
+do $$ begin
+  perform public.declare_war((select id from public.regions where name = 'Van'));
+  raise exception 'HATA: komşu olmayan ile savaş açıldı';
+exception when others then
+  if sqlerrm <> 'yalnız komşu ile savaşılır' then raise; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select (public.region_info((select id from public.regions where name = 'Ankara'))->>'can_attack') as turkiye_saldirabilir;
+reset role;
+insert into public.state_budget (state_id, item, amount) select id, 'gold', 100 from public.states where name = 'Türkiye'
+  on conflict (state_id, item) do update set amount = excluded.amount;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.declare_war((select id from public.regions where name = 'Ankara')) is not null as savas_ilan_edildi;
+select jsonb_array_length(public.wars_overview()->'active') as acik_savas;
+select jsonb_array_length(public.war_top(:devrim_id)->'attacker') as siralama;
+reset role;
 set role authenticated;
 -- 9) Başka oyuncunun herkese açık bilgisi görünür, bakiyesi görünmez
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);

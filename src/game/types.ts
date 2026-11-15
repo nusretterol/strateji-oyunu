@@ -37,7 +37,8 @@ export const perkNames: Record<PerkTraining['perk'], string> = {
   endurance: 'Dayanıklılık',
 };
 
-export type ResourceKey = 'gold' | 'oil' | 'ore' | 'uranium' | 'diamonds';
+export type ResourceKey = 'gold' | 'oil' | 'ore' | 'uranium' | 'diamonds' | WeaponKey;
+export type WeaponKey = 'tanks' | 'aircraft' | 'missiles';
 
 export const resourceNames: Record<ResourceKey, string> = {
   gold: 'Altın',
@@ -45,6 +46,9 @@ export const resourceNames: Record<ResourceKey, string> = {
   ore: 'Cevher',
   uranium: 'Uranyum',
   diamonds: 'Elmas',
+  tanks: 'Tank',
+  aircraft: 'Uçak',
+  missiles: 'Füze',
 };
 
 export const resourceUnits: Record<ResourceKey, string> = {
@@ -53,6 +57,9 @@ export const resourceUnits: Record<ResourceKey, string> = {
   ore: 'ton',
   uranium: 'gr',
   diamonds: 'karat',
+  tanks: 'adet',
+  aircraft: 'adet',
+  missiles: 'adet',
 };
 
 // economy_overview() dönüşü
@@ -94,4 +101,52 @@ export type RegionInfo = {
   residents: number;
   neighbors: string[];
   travel: { km: number; seconds: number; money: number };
+  state_id: number | null;
+  dev_score: number;
+  war_id: number | null;
+  can_attack: boolean;
+  can_revolt: boolean;
+};
+
+// wars_overview() dönüşü
+export type WeaponInfo = {
+  key: WeaponKey;
+  name: string;
+  damage: number;
+  cost_oil: number;
+  cost_ore: number;
+  cost_uranium: number;
+  cost_money: number;
+  have: number;
+};
+export type WarRow = {
+  id: number;
+  kind: 'training' | 'attack' | 'revolution';
+  region: string | null;
+  region_id: number | null;
+  attacker: string | null;
+  defender: string | null;
+  ends_at: string | null;
+  attacker_damage: number;
+  defender_damage: number;
+  my_attacker: number;
+  my_defender: number;
+};
+export type FinishedWar = {
+  id: number;
+  kind: WarRow['kind'];
+  region: string | null;
+  attacker: string | null;
+  defender: string | null;
+  winner: 'attacker' | 'defender';
+  finished_at: string;
+  attacker_damage: number;
+  defender_damage: number;
+};
+export type WarsOverview = {
+  my_state: { id: number; name: string } | null;
+  damage_per_10: number;
+  weapons: WeaponInfo[];
+  active: WarRow[];
+  recent: FinishedWar[];
 };

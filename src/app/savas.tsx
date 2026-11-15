@@ -1,15 +1,430 @@
-import { Text } from 'react-native';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/Screen';
-import { Panel } from '@/components/ui';
-import { colors } from '@/theme';
+import { Toast, type ToastMsg } from '@/components/Toast';
+import { GameButton, Panel, PanelTitle } from '@/components/ui';
+import { formatAmount, formatGold } from '@/game/format';
+import { errorText, useGame } from '@/game/GameProvider';
+import { resourceColors } from '@/game/resourceColors';
+import type { WarRow, WarsOverview, WeaponInfo, WeaponKey } from '@/game/types';
+import { formatDuration, useNow } from '@/game/useNow';
+import { supabase } from '@/lib/supabase';
+import { colors, radius } from '@/theme';
 
-export default function Page() {
+type Tab = 'cephe' | 'cephanelik';
+type Top = { attacker: { nickname: string; damage: number }[]; defender: { nickname: string; damage: number }[] };
+
+function warTitle(w: WarRow) {
+  if (w.kind === 'training') return 'Eğitim savaşı';
+  if (w.kind === 'revolution') return `${w.region} devrimi`;
+  return `${w.region} cephesi`;
+}
+
+export default function Savas() {
+  const { player, config, refresh } = useGame();
+  const params = useLocalSearchParams<{ war?: string }>();
+  const now = useNow();
+  const [tab, setTab] = useState<Tab>('cephe');
+  const [data, setData] = useState<WarsOverview | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [top, setTop] = useState<Top | null>(null);
+  const [side, setSide] = useState<'attacker' | 'defender'>('attacker');
+  const [weapon, setWeapon] = useState<WeaponKey | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState<ToastMsg | null>(null);
+  const clearToast = useCallback(() => setToast(null), []);
+
+  const load = useCallback(async () => {
+    const { data: d, error } = await supabase.rpc('wars_overview');
+    if (error) {
+      setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
+      return;
+    }
+    setData(d as WarsOverview);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  // Haritadan bir savaşa gelindiyse onu seç; yoksa ilk savaşı.
+  useEffect(() => {
+    if (!data) return;
+    const fromParam = params.war ? Number(params.war) : null;
+    if (fromParam && data.active.some((w) => w.id === fromParam)) {
+      setSelectedId(fromParam);
+    } else if (!selectedId || !data.active.some((w) => w.id === selectedId)) {
+      setSelectedId(data.active[0]?.id ?? null);
+    }
+  }, [data, params.war, selectedId]);
+
+  const loadTop = useCallback(async (id: number) => {
+    const { data: t } = await supabase.rpc('war_top', { p_war: id });
+    setTop((t as Top) ?? null);
+  }, []);
+
+  useEffect(() => {
+    if (selectedId) loadTop(selectedId);
+  }, [selectedId, loadTop]);
+
+  if (!player) return null;
+  const war = data?.active.find((w) => w.id === selectedId) ?? null;
+  const step = config.work_energy ?? 10;
+  const allEnergy = Math.floor(player.energy / step) * step;
+  const weaponInfo = data?.weapons.find((w) => w.key === weapon) ?? null;
+  const perHit = (data?.damage_per_10 ?? 0) + (weaponInfo?.damage ?? 0);
+  // Silah seçiliyse vuruş sayısı elindeki silahla sınırlı
+  const maxHits = Math.floor(allEnergy / step);
+  const weaponHits = weaponInfo ? Math.floor(Number(weaponInfo.have)) : maxHits;
+  const hitsCap = Math.min(maxHits, weaponHits);
+
+  async function hit(energy: number) {
+    if (!war) return;
+    setBusy(true);
+    const { data: r, error } = await supabase.rpc('hit_war', {
+      p_war: war.id,
+      p_side: side,
+      p_energy: energy,
+      p_weapon: weapon,
+    });
+    setBusy(false);
+    if (error) {
+      setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
+      return;
+    }
+    const res = r as { damage: number; xp: number; gold: number };
+    const gold = Number(res.gold) > 0 ? ` · +${formatGold(res.gold)} altın` : '';
+    setToast({ id: Date.now(), text: `${formatGold(res.damage)} hasar · +${res.xp} XP${gold}`, tone: 'reward' });
+    await Promise.all([load(), refresh(), loadTop(war.id)]);
+  }
+
+  async function craft(w: WeaponInfo, qty: number) {
+    setBusy(true);
+    const { error } = await supabase.rpc('craft_weapon', { p_weapon: w.key, p_qty: qty });
+    setBusy(false);
+    if (error) {
+      setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
+      return;
+    }
+    setToast({ id: Date.now(), text: `${qty} ${w.name} üretildi`, tone: 'reward' });
+    await Promise.all([load(), refresh()]);
+  }
+
+  const activeCount = data?.active.filter((w) => w.kind !== 'training').length ?? 0;
+
   return (
-    <Screen section="savas" title="Savaş" subtitle="2 aktif cephe">
-      <Panel>
-        <Text style={{ color: colors.muted }}>Savaş ekranı Faz 3'te eklenecek.</Text>
-      </Panel>
-    </Screen>
+    <View style={{ flex: 1 }}>
+      <Screen section="savas" title="Savaş" subtitle={`${activeCount} açık cephe · 10 enerjide ${formatGold(data?.damage_per_10 ?? 0)} hasar`}>
+        <View style={styles.tabs}>
+          {(['cephe', 'cephanelik'] as const).map((t) => (
+            <Pressable
+              key={t}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === t }}
+              onPress={() => setTab(t)}
+              style={[styles.tab, tab === t && styles.tabActive]}>
+              <Text style={[styles.tabText, tab === t && { color: colors.enemy }]}>{t === 'cephe' ? 'Cepheler' : 'Cephanelik'}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        {!data ? (
+          <ActivityIndicator color={colors.enemy} />
+        ) : tab === 'cephanelik' ? (
+          <Armory data={data} busy={busy} onCraft={craft} />
+        ) : (
+          <View style={styles.cols}>
+            <View style={{ width: 230, gap: 8 }}>
+              {data.active.map((w) => {
+                const total = w.attacker_damage + w.defender_damage;
+                return (
+                  <Pressable
+                    key={w.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: w.id === selectedId }}
+                    onPress={() => setSelectedId(w.id)}
+                    style={[styles.warCard, w.id === selectedId && { borderColor: colors.enemy }]}>
+                    <Text style={styles.bold} numberOfLines={1}>
+                      {warTitle(w)}
+                    </Text>
+                    {w.kind === 'training' ? (
+                      <Text style={styles.small}>Hep açık · XP ve altın kazandırır</Text>
+                    ) : (
+                      <>
+                        <Text style={styles.small} numberOfLines={1}>
+                          {w.attacker} → {w.defender}
+                        </Text>
+                        <DamageBar a={w.attacker_damage} d={w.defender_damage} />
+                        <Text style={styles.small}>
+                          {w.ends_at ? formatDuration(new Date(w.ends_at).getTime() - now) : ''} kaldı · {formatAmount(total)} hasar
+                        </Text>
+                      </>
+                    )}
+                  </Pressable>
+                );
+              })}
+              {data.recent.length > 0 ? (
+                <Panel>
+                  <PanelTitle>Son biten savaşlar</PanelTitle>
+                  {data.recent.map((r) => (
+                    <Text key={r.id} style={styles.small} numberOfLines={2}>
+                      {r.region}: {r.winner === 'attacker' ? `${r.attacker} kazandı` : `${r.defender} savundu`}
+                    </Text>
+                  ))}
+                </Panel>
+              ) : null}
+            </View>
+
+            {war ? (
+              <View style={{ flex: 1, gap: 10 }}>
+                <Panel>
+                  <PanelTitle
+                    right={
+                      war.ends_at ? (
+                        <Text style={[styles.bold, { color: colors.enemy }]}>{formatDuration(new Date(war.ends_at).getTime() - now)}</Text>
+                      ) : null
+                    }>
+                    {warTitle(war)}
+                  </PanelTitle>
+
+                  {war.kind !== 'training' ? (
+                    <>
+                      <DamageBar a={war.attacker_damage} d={war.defender_damage} height={14} />
+                      <View style={styles.rowBetween}>
+                        <Text style={[styles.bold, { color: colors.enemy }]}>
+                          {war.attacker} · {formatGold(war.attacker_damage)}
+                        </Text>
+                        <Text style={[styles.bold, { color: colors.money }]}>
+                          {formatGold(war.defender_damage)} · {war.defender}
+                        </Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', gap: 6 }}>
+                        <SideButton
+                          label={`Saldır · ${war.attacker}`}
+                          active={side === 'attacker'}
+                          color={colors.enemy}
+                          onPress={() => setSide('attacker')}
+                        />
+                        <SideButton
+                          label={`Savun · ${war.defender}`}
+                          active={side === 'defender'}
+                          color={colors.money}
+                          onPress={() => setSide('defender')}
+                        />
+                      </View>
+                    </>
+                  ) : (
+                    <Text style={styles.muted}>
+                      Burada vuruş ili değiştirmez; güç ve seviye kazanırsın. 10 enerji başına +
+                      {formatGold(config.training_gold_per_10 ?? 0.05)} altın.
+                    </Text>
+                  )}
+
+                  <Text style={styles.small}>Silah (her 10 enerjide 1 adet harcar)</Text>
+                  <View style={styles.chips}>
+                    <WeaponChip label={`Silahsız · ${formatGold(data.damage_per_10)}`} active={weapon === null} onPress={() => setWeapon(null)} />
+                    {data.weapons.map((w) => (
+                      <WeaponChip
+                        key={w.key}
+                        label={`${w.name} ${formatGold(Math.floor(Number(w.have)))} · +${formatGold(w.damage)}`}
+                        active={weapon === w.key}
+                        color={resourceColors[w.key]}
+                        disabled={Number(w.have) < 1}
+                        onPress={() => setWeapon(w.key)}
+                      />
+                    ))}
+                  </View>
+
+                  <Text style={styles.muted}>Her 10 enerji: {formatGold(perHit)} hasar</Text>
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    <GameButton style={{ flex: 1 }} tone="enemy" label={`Vur · ${step}`} onPress={() => hit(step)} disabled={busy || hitsCap < 1} />
+                    <GameButton
+                      style={{ flex: 1 }}
+                      tone="enemy"
+                      label={`Vur · ${Math.min(50, hitsCap * step)}`}
+                      onPress={() => hit(Math.min(50, hitsCap * step))}
+                      disabled={busy || hitsCap < 5}
+                    />
+                    <GameButton
+                      style={{ flex: 1 }}
+                      tone="gold"
+                      label={`Tümü · ${hitsCap * step}`}
+                      onPress={() => hit(hitsCap * step)}
+                      disabled={busy || hitsCap < 2}
+                    />
+                  </View>
+                  {war.my_attacker + war.my_defender > 0 ? (
+                    <Text style={styles.small}>
+                      Senin hasarın: {formatGold(war.my_attacker)}
+                      {war.kind !== 'training' ? ` saldırı · ${formatGold(war.my_defender)} savunma` : ''}
+                    </Text>
+                  ) : null}
+                </Panel>
+
+                {top ? (
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <TopList title={war.kind === 'training' ? 'En çok vuranlar' : 'Saldıranlar'} rows={top.attacker} color={colors.enemy} />
+                    {war.kind !== 'training' ? <TopList title="Savunanlar" rows={top.defender} color={colors.money} /> : null}
+                  </View>
+                ) : null}
+              </View>
+            ) : (
+              <Panel style={{ flex: 1 }}>
+                <Text style={styles.muted}>Açık savaş yok.</Text>
+              </Panel>
+            )}
+          </View>
+        )}
+      </Screen>
+      <Toast msg={toast} onDone={clearToast} />
+    </View>
   );
 }
+
+function Armory({ data, busy, onCraft }: { data: WarsOverview; busy: boolean; onCraft: (w: WeaponInfo, qty: number) => void }) {
+  return (
+    <View style={styles.cols}>
+      {data.weapons.map((w) => {
+        const parts = [
+          w.cost_oil > 0 ? `${formatGold(w.cost_oil)} petrol` : null,
+          w.cost_ore > 0 ? `${formatGold(w.cost_ore)} cevher` : null,
+          w.cost_uranium > 0 ? `${formatGold(w.cost_uranium)} uranyum` : null,
+          w.cost_money > 0 ? `${formatGold(w.cost_money)} para` : null,
+        ].filter(Boolean);
+        return (
+          <Panel key={w.key} style={{ flex: 1 }}>
+            <PanelTitle>
+              <Text style={{ color: resourceColors[w.key] }}>{w.name}</Text>
+            </PanelTitle>
+            <Text style={styles.bold}>+{formatGold(w.damage)} hasar / 10 enerji</Text>
+            <Text style={styles.muted}>Depoda: {formatGold(Math.floor(Number(w.have)))} adet</Text>
+            <Text style={styles.small}>1 adet: {parts.join(' + ')}</Text>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              {[1, 10, 100].map((q) => (
+                <GameButton key={q} style={{ flex: 1 }} tone="xp" label={`${q}`} onPress={() => onCraft(w, q)} disabled={busy} />
+              ))}
+            </View>
+          </Panel>
+        );
+      })}
+      <Panel style={{ width: 200 }}>
+        <PanelTitle>Nasıl üretilir?</PanelTitle>
+        <Text style={styles.muted}>
+          Silahlar deponda kaynaklardan üretilir. Petrol, cevher ve uranyumu fabrikandan ya da pazardan al. Silahları pazarda da satabilirsin.
+        </Text>
+      </Panel>
+    </View>
+  );
+}
+
+function DamageBar({ a, d, height = 8 }: { a: number; d: number; height?: number }) {
+  const total = a + d;
+  const pct = total > 0 ? a / total : 0.5;
+  return (
+    <View style={{ height, borderRadius: height / 2, backgroundColor: colors.money, overflow: 'hidden', flexDirection: 'row' }}>
+      <View style={{ width: `${pct * 100}%`, backgroundColor: colors.enemy }} />
+    </View>
+  );
+}
+
+function SideButton({ label, active, color, onPress }: { label: string; active: boolean; color: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      style={[styles.side, active && { borderColor: color, backgroundColor: colors.panelAlt }]}>
+      <Text style={[styles.sideText, { color: active ? color : colors.muted }]} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+function WeaponChip({
+  label,
+  active,
+  color = colors.text,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  active: boolean;
+  color?: string;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ selected: active, disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.chip, active && { borderColor: color, backgroundColor: colors.panelAlt }, disabled && { opacity: 0.4 }]}>
+      <Text style={[styles.chipText, { color: active ? color : colors.muted }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function TopList({ title, rows, color }: { title: string; rows: { nickname: string; damage: number }[]; color: string }) {
+  return (
+    <Panel style={{ flex: 1 }}>
+      <PanelTitle>{title}</PanelTitle>
+      {rows.length === 0 ? <Text style={styles.small}>Henüz kimse vurmadı.</Text> : null}
+      {rows.map((r, i) => (
+        <View key={r.nickname} style={styles.rowBetween}>
+          <Text style={styles.muted} numberOfLines={1}>
+            {i + 1}. {r.nickname}
+          </Text>
+          <Text style={[styles.bold, { color }]}>{formatGold(r.damage)}</Text>
+        </View>
+      ))}
+    </Panel>
+  );
+}
+
+const styles = StyleSheet.create({
+  cols: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
+  tabs: { flexDirection: 'row', gap: 6 },
+  tab: {
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+    borderWidth: 2,
+    borderColor: colors.line,
+    justifyContent: 'center',
+  },
+  tabActive: { borderColor: colors.enemy, backgroundColor: colors.panel },
+  tabText: { color: colors.muted, fontWeight: '800', fontSize: 13 },
+  bold: { color: colors.text, fontSize: 14, fontWeight: '700' },
+  muted: { color: colors.muted, fontSize: 12 },
+  small: { color: colors.faint, fontSize: 11 },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
+  warCard: {
+    backgroundColor: colors.panel,
+    borderRadius: radius.md,
+    padding: 10,
+    gap: 4,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    minHeight: 44,
+  },
+  side: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  sideText: { fontWeight: '800', fontSize: 13 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { minHeight: 38, paddingHorizontal: 10, borderRadius: 10, borderWidth: 2, borderColor: colors.line, justifyContent: 'center' },
+  chipText: { fontSize: 12, fontWeight: '800' },
+});

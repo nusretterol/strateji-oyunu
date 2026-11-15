@@ -5,7 +5,6 @@ import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanima
 import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
 
-import { devColor } from '@/game/devScore';
 import { MAP_HEIGHT, MAP_REGIONS, MAP_WIDTH } from '@/game/mapData';
 import { colors } from '@/theme';
 
@@ -17,12 +16,13 @@ type Props = {
   current: string | null; // bulunduğun il
   selected: string | null;
   destination: string | null; // yolculuk hedefi
-  scores: Record<string, number>; // il adı → gelişmişlik puanı
+  fills: Record<string, string>; // il adı → dolgu rengi (gelişmişlik ya da devlet)
+  marked?: string[]; // savaş olan iller
   onSelect: (name: string) => void;
 };
 
 // Kaydırılıp iki parmakla yakınlaştırılabilen il haritası. İllere dokununca seçilir.
-export function MapView({ current, selected, destination, scores, onSelect }: Props) {
+export function MapView({ current, selected, destination, fills, marked, onSelect }: Props) {
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [labels, setLabels] = useState(false);
   const scale = useSharedValue(1);
@@ -80,7 +80,8 @@ export function MapView({ current, selected, destination, scores, onSelect }: Pr
                 current={current}
                 selected={selected}
                 destination={destination}
-                scores={scores}
+                fills={fills}
+                marked={marked}
                 onSelect={onSelect}
                 labels={labels}
               />
@@ -96,7 +97,8 @@ const Regions = memo(function Regions({
   current,
   selected,
   destination,
-  scores,
+  fills,
+  marked = [],
   onSelect,
   labels,
 }: Props & { labels: boolean }) {
@@ -109,7 +111,7 @@ const Regions = memo(function Regions({
         <Path
           key={r.name}
           d={r.d}
-          fill={devColor(scores[r.name])}
+          fill={fills[r.name] ?? colors.panelAlt}
           fillOpacity={0.78}
           stroke={colors.bg}
           strokeWidth={1.1}
@@ -117,6 +119,13 @@ const Regions = memo(function Regions({
           onPress={() => onSelect(r.name)}
         />
       ))}
+      {/* Savaş olan iller: kırmızı kesikli çerçeve */}
+      {marked.map((n) => {
+        const r = byName(n);
+        return r ? (
+          <Path key={`w-${n}`} d={r.d} fill="none" stroke={colors.enemy} strokeWidth={2} strokeDasharray="4,3" />
+        ) : null;
+      })}
       {/* Yakınlaşınca tüm il adları */}
       {labels
         ? MAP_REGIONS.filter((r) => !highlighted.includes(r.name)).map((r) => (

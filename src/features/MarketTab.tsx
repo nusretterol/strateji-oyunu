@@ -20,7 +20,7 @@ type Book = {
   mine: { id: number; side: 'sell' | 'buy'; item: ResourceKey; amount: number; price: number }[];
 };
 
-const items: ResourceKey[] = ['gold', 'oil', 'ore', 'uranium', 'diamonds'];
+const items: ResourceKey[] = ['gold', 'oil', 'ore', 'uranium', 'diamonds', 'tanks', 'aircraft', 'missiles'];
 
 // "12,5" ya da "12.5" yazılabilsin.
 function parseNum(s: string) {

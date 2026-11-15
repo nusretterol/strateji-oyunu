@@ -37,7 +37,7 @@ function Gate() {
   if (!player) return <CreateCharacterScreen />;
   return (
     <View style={styles.row}>
-      <Rail badges={{ savas: 2, siyaset: 3 }} />
+      <Rail />
       <View style={{ flex: 1 }}>
         <Slot />
       </View>

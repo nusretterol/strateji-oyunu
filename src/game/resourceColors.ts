@@ -8,4 +8,7 @@ export const resourceColors: Record<ResourceKey, string> = {
   ore: '#E0915A',
   uranium: colors.friend,
   diamonds: colors.money,
+  tanks: '#9BB070',
+  aircraft: colors.xp,
+  missiles: colors.enemy,
 };

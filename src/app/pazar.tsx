@@ -356,7 +356,9 @@ function StorageTab({ eco }: { eco: Economy }) {
               <Text style={styles.bold}>
                 {formatAmount(s.amount)} {resourceUnits[s.resource]}
               </Text>
-              <Text style={styles.muted}>≈ {formatAmount(Math.floor(s.amount * value(s.resource)))} para</Text>
+              <Text style={styles.muted}>
+                {value(s.resource) > 0 ? `≈ ${formatAmount(Math.floor(s.amount * value(s.resource)))} para` : 'Savaşta kullanılır'}
+              </Text>
             </View>
           ))
         )}

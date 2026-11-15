@@ -1,6 +1,7 @@
 import { Slot } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import * as SplashScreen from 'expo-splash-screen';
+import * as Updates from 'expo-updates';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
@@ -43,8 +44,23 @@ function Gate() {
   );
 }
 
+// Açılışta yeni güncelleme varsa indirip hemen uygular; oyuncunun iki kez açıp kapatması gerekmez.
+async function applyUpdateIfAvailable() {
+  if (__DEV__ || !Updates.isEnabled) return;
+  try {
+    const check = await Updates.checkForUpdateAsync();
+    if (check.isAvailable) {
+      await Updates.fetchUpdateAsync();
+      await Updates.reloadAsync();
+    }
+  } catch {
+    // Ağ yoksa ya da sunucuya ulaşılamazsa mevcut sürümle devam edilir.
+  }
+}
+
 export default function RootLayout() {
   useEffect(() => {
+    applyUpdateIfAvailable();
     if (Platform.OS !== 'web') {
       ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE).catch(() => {});
     }

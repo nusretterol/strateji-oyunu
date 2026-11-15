@@ -60,7 +60,7 @@ export function LoginScreen() {
               style={styles.input}
               onSubmitEditing={sendCode}
             />
-            <Text style={styles.hint}>Bu adrese 6 haneli bir giriş kodu göndereceğiz.</Text>
+            <Text style={styles.hint}>Bu adrese bir giriş kodu göndereceğiz.</Text>
             <GameButton label={busy ? 'Gönderiliyor…' : 'Kod gönder'} onPress={sendCode} disabled={busy} />
           </>
         ) : (
@@ -70,10 +70,10 @@ export function LoginScreen() {
             <TextInput
               accessibilityLabel="Doğrulama kodu"
               value={code}
-              onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))}
+              onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 10))}
               keyboardType="number-pad"
               autoComplete="one-time-code"
-              placeholder="000000"
+              placeholder="kod"
               placeholderTextColor={colors.faint}
               style={[styles.input, styles.code]}
               onSubmitEditing={verify}

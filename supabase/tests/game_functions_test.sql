@@ -273,15 +273,9 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 do $$ begin
   perform public.declare_war((select id from public.regions where name = 'Kırıkkale'));
-  raise exception 'HATA: bütçesiz savaş ilan edildi';
+  raise exception 'HATA: savaş kanunsuz ilan edildi';
 exception when others then
-  if sqlerrm not like 'devlet bütçesinde yeterli altın yok%' then raise; end if;
-end $$;
-do $$ begin
-  perform public.declare_war((select id from public.regions where name = 'Van'));
-  raise exception 'HATA: komşu olmayan ile savaş açıldı';
-exception when others then
-  if sqlerrm <> 'yalnız komşu ile savaşılır' then raise; end if;
+  if sqlerrm <> 'savaş meclis kanunuyla ilan edilir' then raise; end if;
 end $$;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
 select (public.region_info((select id from public.regions where name = 'Ankara'))->>'can_attack') as turkiye_saldirabilir;
@@ -290,7 +284,8 @@ insert into public.state_budget (state_id, item, amount) select id, 'gold', 100 
   on conflict (state_id, item) do update set amount = excluded.amount;
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
-select public.declare_war((select id from public.regions where name = 'Ankara')) is not null as savas_ilan_edildi;
+select public.propose_law('war', jsonb_build_object('region_id', (select id from public.regions where name = 'Ankara'))) as savas_kanunu_id \gset
+select status as savas_kanunu from public.laws where id = :savas_kanunu_id;
 select jsonb_array_length(public.wars_overview()->'active') as acik_savas;
 select jsonb_array_length(public.war_top(:devrim_id)->'attacker') as siralama;
 reset role;
@@ -330,6 +325,62 @@ select (public.army_overview()->'mine'->>'is_commander') as isci_komutan;
 select public.leave_army();
 reset role;
 select count(*) as kalan_ordu from public.armies;
+
+-- 16) Siyaset: parti, seçim, meclis, kanun, ikamet
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.create_party('Vatan Partisi', '#2EE6A6', 'Önce kalkınma') as parti_id \gset
+select jsonb_array_length(public.politics_overview()->'elections') as acik_secim;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.join_party(:parti_id);
+select public.vote_election((select id from public.elections where kind = 'parliament' and finished_at is null), :parti_id, null);
+do $$ begin
+  perform public.vote_election((select id from public.elections where kind = 'parliament' and finished_at is null), (select id from public.parties limit 1), null);
+  raise exception 'HATA: iki kez oy verildi';
+exception when others then
+  if sqlerrm <> 'bu seçimde oyunu kullandın' then raise; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.vote_election((select id from public.elections where kind = 'parliament' and finished_at is null), :parti_id, null);
+select public.register_candidate((select id from public.elections where kind = 'president' and finished_at is null));
+select public.vote_election((select id from public.elections where kind = 'president' and finished_at is null), null, '00000000-0000-0000-0000-000000000001');
+reset role;
+update public.elections set ends_at = now() - interval '1 second' where finished_at is null;
+set role authenticated;
+select public.politics_overview()->'parliament' as meclis;
+select public.politics_overview()->'state'->>'president' as baskan;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select (public.politics_overview()->>'can_legislate') as isci_vekil;
+select public.propose_law('tax', '{"pct": 20}') as vergi_kanunu \gset
+select status as tek_oyla from public.laws where id = :vergi_kanunu;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.vote_law(:vergi_kanunu, true) as vergi_sonucu;
+select public.politics_overview()->'state'->>'tax_pct' as yeni_vergi;
+select public.propose_law('transfer', '{"nickname": "isci", "item": "gold", "amount": 10}') as aktarim \gset
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.vote_law(:aktarim, true) as aktarim_sonucu;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.propose_law('build', jsonb_build_object('region_id', (select id from public.regions where name = 'İzmir'), 'index', 'health')) as bina \gset
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.vote_law(:bina, true) as bina_sonucu;
+select note as bina_notu from public.laws where id = :bina;
+do $$ begin
+  perform public.propose_law('war', jsonb_build_object('region_id', (select id from public.regions where name = 'Van')));
+  raise exception 'HATA: kendi iline savaş önerildi';
+exception when others then
+  if sqlerrm <> 'bu il zaten bizim' then raise; end if;
+end $$;
+-- İkamet: Ankara'da bulunan İşçi Ankara'ya taşınır, Türkiye partisinden ve meclisten düşer
+select public.change_residence();
+select public.politics_overview()->'state'->>'name' as yeni_vatandaslik, public.politics_overview()->'my_party' as parti;
+do $$ begin
+  perform public.change_residence();
+  raise exception 'HATA: aynı ile tekrar ikamet edildi';
+exception when others then
+  if sqlerrm <> 'zaten burada ikamet ediyorsun' then raise; end if;
+end $$;
+reset role;
+select count(*) as kalan_vekil from public.parliament_seats;
 set role authenticated;
 -- 9) Başka oyuncunun herkese açık bilgisi görünür, bakiyesi görünmez
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);

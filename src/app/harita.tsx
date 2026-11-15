@@ -255,8 +255,10 @@ export default function Harita() {
                 {info.can_attack ? (
                   <GameButton
                     tone="enemy"
-                    label={`Savaş ilan et · ${formatAmount(config.war_declare_gold ?? 20)} altın (bütçe)`}
-                    onPress={() => startWar('declare_war', { p_region: info.id }, `${info.name} cephesi açıldı`)}
+                    label="Savaş kanunu öner"
+                    onPress={() =>
+                      run('propose_law', { p_kind: 'war', p_params: { region_id: info.id } }, () => 'Savaş kanunu önerildi · Siyaset sekmesinde oyla')
+                    }
                     disabled={busy}
                   />
                 ) : null}
@@ -269,9 +271,21 @@ export default function Harita() {
                   />
                 ) : null}
                 {here ? (
-                  <View style={styles.hereBox}>
-                    <Text style={{ color: colors.friend, fontWeight: '800' }}>Buradasın</Text>
-                  </View>
+                  <>
+                    <View style={styles.hereBox}>
+                      <Text style={{ color: colors.friend, fontWeight: '800' }}>
+                        Buradasın{player.home_region_id === info.id ? ' · ikametin burası' : ''}
+                      </Text>
+                    </View>
+                    {player.home_region_id !== info.id ? (
+                      <GameButton
+                        tone="xp"
+                        label={`Burada ikamet et (${info.state ?? 'devletsiz'} vatandaşı ol)`}
+                        onPress={() => run('change_residence', {}, () => `Artık ${info.name} ikametlisin`)}
+                        disabled={busy}
+                      />
+                    ) : null}
+                  </>
                 ) : (
                   <>
                     <View style={styles.rowBetween}>

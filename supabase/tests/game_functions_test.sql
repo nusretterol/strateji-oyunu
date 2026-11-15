@@ -215,6 +215,20 @@ select count(*) as il_sayisi, count(lat) as koordinatli from public.regions;
 select count(*) as komsuluk from public.region_neighbors;
 select count(*) as devlet_fabrikasi from public.factories where owner_id is null;
 select count(*) filter (where idx > 0) as altin_olan_il from public.region_resources where resource = 'gold';
+
+-- 13) Enerjiyi altınla doldurma
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select energy as once, gold as altin_once from public.get_me();
+select public.refill_energy() as doldurma;
+select energy as sonra, gold as altin_sonra from public.get_me();
+do $$ begin
+  perform public.refill_energy();
+  raise exception 'HATA: dolu enerji yeniden dolduruldu';
+exception when others then
+  if sqlerrm <> 'enerji zaten dolu' then raise; end if;
+end $$;
+reset role;
 set role authenticated;
 -- 9) Başka oyuncunun herkese açık bilgisi görünür, bakiyesi görünmez
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);

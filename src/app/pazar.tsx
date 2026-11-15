@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { GameButton, Panel, PanelTitle, ProgressBar } from '@/components/ui';
-import { formatAmount } from '@/game/format';
+import { formatAmount, formatGold } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { resourceNames, resourceUnits, type Economy, type FactoryRow, type MyFactory, type ResourceKey } from '@/game/types';
 import { resourceColors } from '@/game/resourceColors';
@@ -24,7 +24,7 @@ const tabs: { key: Tab; label: string }[] = [
 
 function wageText(f: { resource: ResourceKey; per10_wage: number }) {
   return f.resource === 'gold'
-    ? `+${formatAmount(f.per10_wage)} altın`
+    ? `+${formatGold(f.per10_wage)} altın`
     : `+${formatAmount(f.per10_wage)} para`;
 }
 
@@ -253,22 +253,49 @@ function MyTab({ eco, busy, act }: { eco: Economy; busy: boolean; act: Act }) {
             </Text>
           </Panel>
         ) : null}
+        {eco.my_factories.length > 0 ? (
+          <Text style={styles.muted}>
+            Fabrika yalnızca içinde biri çalışınca üretir. Kendin çalışırsan hem maaşını hem sahip payını alırsın; başka oyuncuları çekmek için maaşı yüksek tut.
+          </Text>
+        ) : null}
         {eco.my_factories.map((f) => (
-          <OwnFactory key={f.id} f={f} maxWage={maxWage} busy={busy} act={act} />
+          <OwnFactory
+            key={f.id}
+            f={f}
+            maxWage={maxWage}
+            busy={busy}
+            act={act}
+            employed={eco.employed_factory_id === f.id}
+            here={f.region === eco.region.name}
+          />
         ))}
       </View>
     </View>
   );
 }
 
-function OwnFactory({ f, maxWage, busy, act }: { f: MyFactory; maxWage: number; busy: boolean; act: Act }) {
+function OwnFactory({
+  f,
+  maxWage,
+  busy,
+  act,
+  employed,
+  here,
+}: {
+  f: MyFactory;
+  maxWage: number;
+  busy: boolean;
+  act: Act;
+  employed: boolean;
+  here: boolean;
+}) {
   const { player, config } = useGame();
   const [wage, setWage] = useState(f.wage_pct);
   const upMoney = (config.factory_upgrade_money ?? 100000) * f.level * f.level;
   const upGold = (config.factory_upgrade_gold ?? 5) * f.level;
   const canUpgrade = !!player && player.money >= upMoney && player.gold >= upGold;
   return (
-    <Panel style={styles.factory}>
+    <Panel style={[styles.factory, employed && { borderColor: colors.friend }]}>
       <View style={[styles.resDot, { backgroundColor: resourceColors[f.resource] }]} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.bold} numberOfLines={1}>
@@ -277,6 +304,19 @@ function OwnFactory({ f, maxWage, busy, act }: { f: MyFactory; maxWage: number; 
         <Text style={styles.small}>
           {resourceNames[f.resource]} · {f.region} · Sv {f.level} · {f.workers} işçi
         </Text>
+        {employed ? (
+          <Text style={{ color: colors.friend, fontSize: 11, fontWeight: '800' }}>Burada çalışıyorsun</Text>
+        ) : here ? (
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
+            onPress={() => act('join_factory', { p_factory: f.id }, () => `${f.name} fabrikasında çalışıyorsun`)}
+            style={{ minHeight: 32, justifyContent: 'center' }}>
+            <Text style={{ color: colors.friend, fontSize: 12, fontWeight: '800' }}>Burada çalış ›</Text>
+          </Pressable>
+        ) : (
+          <Text style={styles.small}>Çalışmak için {f.region}'a git</Text>
+        )}
       </View>
       <WageStepper value={wage} onChange={setWage} max={maxWage} />
       {wage !== f.wage_pct ? (
@@ -289,7 +329,7 @@ function OwnFactory({ f, maxWage, busy, act }: { f: MyFactory; maxWage: number; 
       ) : (
         <GameButton
           tone="gold"
-          label={`Sv ${f.level + 1} · ${formatAmount(upMoney)} + ${upGold} altın`}
+          label={`Sv ${f.level + 1} · ${formatAmount(upMoney)} + ${formatGold(upGold)} altın`}
           onPress={() => act('upgrade_factory', { p_factory: f.id }, (lv) => `${f.name} ${lv}. seviyeye çıktı`)}
           disabled={busy || !canUpgrade}
         />

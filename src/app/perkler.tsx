@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { GameButton, Panel, ProgressBar } from '@/components/ui';
-import { formatAmount } from '@/game/format';
+import { formatAmount, formatGold } from '@/game/format';
 import { errorText, isPremium, useGame } from '@/game/GameProvider';
 import { humanDuration, perkQuote } from '@/game/perkQuote';
 import { perkNames, type PerkTraining } from '@/game/types';
@@ -54,7 +54,7 @@ export default function Perkler() {
       setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
       return;
     }
-    setToast({ id: Date.now(), text: `Eğitim tamamlandı · −${formatAmount(Number(data))} altın`, tone: 'reward' });
+    setToast({ id: Date.now(), text: `Eğitim tamamlandı · −${formatGold(Number(data))} altın`, tone: 'reward' });
     await refresh();
   }
 
@@ -83,7 +83,7 @@ export default function Perkler() {
                         <Text style={styles.timer}>{formatDuration(left)}</Text>
                       </View>
                       <ProgressBar value={1 - left / total} color={colors.xp} height={10} />
-                      <GameButton tone="gold" label={`Altınla bitir · ${formatAmount(rushCost)} altın`} onPress={rush} disabled={busy} />
+                      <GameButton tone="gold" label={`Altınla bitir · ${formatGold(rushCost)} altın`} onPress={rush} disabled={busy} />
                     </View>
                   ) : (
                     <GameButton tone="xp" label={`Eğitim bitti · ${perk.target_level}. seviyeyi al`} onPress={refresh} disabled={busy} />
@@ -98,7 +98,7 @@ export default function Perkler() {
                     />
                     <GameButton
                       tone="gold"
-                      label={`Altın · ${humanDuration(gold.seconds)} · ${formatAmount(gold.gold)} altın`}
+                      label={`Altın · ${humanDuration(gold.seconds)} · ${formatGold(gold.gold)} altın`}
                       onPress={() => start(p, 'gold')}
                       disabled={busy || !!perk}
                     />

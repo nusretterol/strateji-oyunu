@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { GameButton, Panel, PanelTitle, ProgressBar } from '@/components/ui';
-import { formatAmount } from '@/game/format';
+import { formatAmount, formatGold } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { perkNames, resourceNames, resourceUnits, type ResourceKey } from '@/game/types';
 import { formatDuration, useNow } from '@/game/useNow';
@@ -49,7 +49,7 @@ export default function AnaUs() {
       return;
     }
     const r = data as { wage_money: number; wage_gold: number; xp: number };
-    const pay = Number(r.wage_gold) > 0 ? `+${formatAmount(r.wage_gold)} altın` : `+${formatAmount(r.wage_money)} para`;
+    const pay = Number(r.wage_gold) > 0 ? `+${formatGold(r.wage_gold)} altın` : `+${formatAmount(r.wage_money)} para`;
     setToast({ id: Date.now(), text: `${pay} · +${r.xp} XP`, tone: 'reward' });
     await refresh();
   }

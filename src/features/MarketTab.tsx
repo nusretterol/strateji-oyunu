@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { GameButton, Panel, PanelTitle } from '@/components/ui';
-import { formatAmount } from '@/game/format';
+import { formatGold } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { resourceColors } from '@/game/resourceColors';
 import { resourceNames, resourceUnits, type ResourceKey } from '@/game/types';
@@ -29,6 +29,14 @@ function parseNum(s: string) {
 }
 
 type Notify = (text: string, tone: 'reward' | 'error') => void;
+
+// Sayıyı kutuya yazılacak biçime çevirir (12,5).
+function toInput(n: number) {
+  return String(Math.floor(n * 100) / 100).replace('.', ',');
+}
+
+// Pazarda fiyat ve tutarlar kısaltılmadan yazılır; yanlış okumayı önler.
+const full = formatGold;
 
 export function MarketTab({ notify }: { notify: Notify }) {
   const { player, refresh } = useGame();
@@ -80,7 +88,7 @@ export function MarketTab({ notify }: { notify: Notify }) {
     const n = parseNum(takeAmount);
     if (!(n > 0)) return notify('Miktar yaz', 'error');
     const verb = picked.side === 'sell' ? 'Aldın' : 'Sattın';
-    const ok = await run('take_offer', { p_offer: picked.offer.id, p_amount: n }, `${verb}: ${formatAmount(n)} ${unit} ${name}`);
+    const ok = await run('take_offer', { p_offer: picked.offer.id, p_amount: n }, `${verb}: ${full(n)} ${unit} ${name}`);
     if (ok) {
       setPicked(null);
       setTakeAmount('');
@@ -103,6 +111,34 @@ export function MarketTab({ notify }: { notify: Notify }) {
   }
 
   const takeN = parseNum(takeAmount);
+  // Alırken paranın yettiği, satarken elindeki kadar
+  const takeMax = picked
+    ? picked.side === 'sell'
+      ? Math.min(picked.offer.amount, Math.floor((player.money / picked.offer.price) * 100) / 100)
+      : Math.min(picked.offer.amount, Number(book?.have ?? 0))
+    : 0;
+  const priceNow = parseNum(price);
+  const pricePresets = book
+    ? [
+        { label: 'Referans', value: Number(book.unit_value) },
+        ...(book.last_price ? [{ label: 'Son işlem', value: Number(book.last_price) }] : []),
+        ...(book.sells[0] ? [{ label: 'En ucuz satış', value: Number(book.sells[0].price) }] : []),
+        ...(book.buys[0] ? [{ label: 'En yüksek alış', value: Number(book.buys[0].price) }] : []),
+      ]
+    : [];
+  const have = Number(book?.have ?? 0);
+  const buyMax = priceNow > 0 ? Math.floor((player.money / priceNow) * 100) / 100 : 0;
+  const amountPresets =
+    side === 'sell'
+      ? [
+          { label: 'Hepsi', value: have },
+          { label: '%50', value: have / 2 },
+          { label: '%25', value: have / 4 },
+        ]
+      : [
+          ...(item === 'gold' ? [1, 10, 100] : [100, 1000, 10000]).map((v) => ({ label: full(v), value: v })),
+          ...(buyMax > 0 ? [{ label: 'Param kadar', value: buyMax }] : []),
+        ];
   const takeTotal = picked && takeN > 0 ? Math.ceil(Math.min(takeN, picked.offer.amount) * picked.offer.price) : 0;
   const placeTotal = parseNum(amount) > 0 && parseNum(price) > 0 ? Math.ceil(parseNum(amount) * parseNum(price)) : 0;
 
@@ -157,11 +193,19 @@ export function MarketTab({ notify }: { notify: Notify }) {
               <Panel style={{ borderWidth: 2, borderColor: picked.side === 'sell' ? colors.friend : colors.gold }}>
                 <PanelTitle>{picked.side === 'sell' ? `${name} al` : `${name} sat`}</PanelTitle>
                 <Text style={styles.muted}>
-                  Birim fiyat {formatAmount(picked.offer.price)} · en fazla {formatAmount(picked.offer.amount)} {unit}
+                  Birim fiyat {full(picked.offer.price)} · en fazla {full(picked.offer.amount)} {unit}
                 </Text>
                 <NumInput label="Miktar" value={takeAmount} onChange={setTakeAmount} />
+                <Presets
+                  options={[
+                    { label: 'Hepsi', value: takeMax },
+                    { label: 'Yarısı', value: takeMax / 2 },
+                    { label: '¼', value: takeMax / 4 },
+                  ]}
+                  onPick={(v) => setTakeAmount(toInput(v))}
+                />
                 <Text style={styles.bold}>
-                  {picked.side === 'sell' ? 'Ödeyeceğin' : 'Alacağın'}: {formatAmount(takeTotal)} para
+                  {picked.side === 'sell' ? 'Ödeyeceğin' : 'Alacağın'}: {full(takeTotal)} para
                 </Text>
                 <View style={{ flexDirection: 'row', gap: 6 }}>
                   <GameButton
@@ -190,15 +234,28 @@ export function MarketTab({ notify }: { notify: Notify }) {
                   ))}
                 </View>
                 <Text style={styles.small}>
-                  Elinde: {formatAmount(book.have)} {unit}
-                  {book.last_price ? ` · son işlem ${formatAmount(book.last_price)}` : ''} · referans {formatAmount(book.unit_value)}
+                  Elinde: {full(book.have)} {unit}
+                  {book.last_price ? ` · son işlem ${full(book.last_price)}` : ''} · referans {full(book.unit_value)}
                 </Text>
-                <NumInput label={`Miktar (${unit})`} value={amount} onChange={setAmount} />
                 <NumInput label="Birim fiyat (para)" value={price} onChange={setPrice} />
+                <Presets options={pricePresets} onPick={(v) => setPrice(toInput(v))} />
+                {priceNow > 0 ? (
+                  <Presets
+                    options={[
+                      { label: '−%5', value: priceNow * 0.95 },
+                      { label: '−%1', value: priceNow * 0.99 },
+                      { label: '+%1', value: priceNow * 1.01 },
+                      { label: '+%5', value: priceNow * 1.05 },
+                    ]}
+                    onPick={(v) => setPrice(toInput(Math.max(0.01, v)))}
+                  />
+                ) : null}
+                <NumInput label={`Miktar (${unit})`} value={amount} onChange={setAmount} />
+                <Presets options={amountPresets.filter((o) => o.value > 0)} onPick={(v) => setAmount(toInput(v))} />
                 <Text style={styles.muted}>
                   {side === 'sell'
-                    ? `Mal emanete alınır. Satılınca ${formatAmount(placeTotal)} para alırsın.`
-                    : `${formatAmount(placeTotal)} para emanete alınır.`}
+                    ? `Mal emanete alınır. Satılınca ${full(placeTotal)} para alırsın.`
+                    : `${full(placeTotal)} para emanete alınır.`}
                 </Text>
                 <GameButton tone={side === 'sell' ? 'gold' : 'friend'} label="Pazara koy" onPress={place} disabled={busy} />
               </Panel>
@@ -210,7 +267,7 @@ export function MarketTab({ notify }: { notify: Notify }) {
                 {book.mine.map((m) => (
                   <View key={m.id} style={styles.mineRow}>
                     <Text style={[styles.small, { flex: 1 }]} numberOfLines={1}>
-                      {m.side === 'sell' ? 'Satış' : 'Alış'} · {resourceNames[m.item]} {formatAmount(m.amount)} × {formatAmount(m.price)}
+                      {m.side === 'sell' ? 'Satış' : 'Alış'} · {resourceNames[m.item]} {full(m.amount)} × {full(m.price)}
                     </Text>
                     <Pressable
                       accessibilityRole="button"
@@ -260,9 +317,11 @@ function OfferList({
           disabled={o.mine}
           onPress={() => onPick(o)}
           style={[styles.offer, picked === o.id && { borderColor: colors.shop }, o.mine && { opacity: 0.5 }]}>
-          <Text style={[styles.bold, { width: 86 }]}>{formatAmount(o.price)}</Text>
+          <Text style={[styles.bold, { width: 86 }]} numberOfLines={1}>
+            {full(o.price)}
+          </Text>
           <Text style={[styles.muted, { flex: 1 }]} numberOfLines={1}>
-            {formatAmount(o.amount)} {unit}
+            {full(o.amount)} {unit}
           </Text>
           <Text style={styles.small} numberOfLines={1}>
             {o.mine ? 'sen' : who(o)}
@@ -270,6 +329,22 @@ function OfferList({
         </Pressable>
       ))}
     </Panel>
+  );
+}
+
+// Hazır değer düğmeleri: oyuncu elle yazmak zorunda kalmaz.
+function Presets({ options, onPick }: { options: { label: string; value: number }[]; onPick: (v: number) => void }) {
+  if (options.length === 0) return null;
+  return (
+    <View style={styles.presets}>
+      {options.map((o) => (
+        <Pressable key={o.label} accessibilityRole="button" onPress={() => onPick(o.value)} style={styles.preset}>
+          <Text style={styles.presetText} numberOfLines={1}>
+            {o.label}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
@@ -319,6 +394,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     fontSize: 15,
   },
+  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  preset: {
+    minHeight: 34,
+    paddingHorizontal: 9,
+    borderRadius: 8,
+    backgroundColor: colors.panelAlt,
+    borderWidth: 1,
+    borderColor: colors.line,
+    justifyContent: 'center',
+  },
+  presetText: { color: colors.text, fontSize: 12, fontWeight: '700' },
   mineRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   cancel: { minHeight: 44, minWidth: 56, alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,8 +1,10 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ProgressBar } from '@/components/ui';
-import { formatAmount } from '@/game/format';
+import { formatAmount, formatGold } from '@/game/format';
+import { errorText, useGame } from '@/game/GameProvider';
+import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
 export type Wallet = { energy: number; energyMax: number; money: number; gold: number };
@@ -10,26 +12,58 @@ export type Wallet = { energy: number; energyMax: number; money: number; gold: n
 
 // Her ekranın üst çubuğu: bölüm adı solda, enerji / para / altın sağda.
 export function TopBar({ title, subtitle, accent, wallet }: { title: string; subtitle: string; accent: string; wallet: Wallet }) {
+  const { config, refresh } = useGame();
+  const missing = Math.max(0, wallet.energyMax - wallet.energy);
+  const refillCost = Math.ceil(missing / 10) * (config.energy_refill_gold_per_10 ?? 1);
+
+  // Enerjiyi altınla doldurur; önce bedeli sorar.
+  function askRefill() {
+    if (missing <= 0) {
+      Alert.alert('Enerji dolu', 'Enerjin zaten tam.');
+      return;
+    }
+    Alert.alert('Enerjiyi doldur', `${missing} enerji için ${formatGold(refillCost)} altın harcanacak.`, [
+      { text: 'Vazgeç', style: 'cancel' },
+      {
+        text: 'Doldur',
+        onPress: async () => {
+          const { error } = await supabase.rpc('refill_energy');
+          if (error) Alert.alert('Olmadı', errorText(error));
+          await refresh();
+        },
+      },
+    ]);
+  }
+
   return (
     <View style={styles.bar}>
       <View style={{ flex: 1 }}>
         <Text style={styles.title}>{title}</Text>
         <Text style={[styles.subtitle, { color: accent }]}>{subtitle}</Text>
       </View>
-      <View style={{ width: 86, gap: 3 }}>
-        <View style={styles.row}>
-          <Text style={styles.small}>ENERJİ</Text>
-          <Text style={[styles.small, { color: colors.text }]}>
-            {wallet.energy}/{wallet.energyMax}
-          </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Enerji ${wallet.energy} / ${wallet.energyMax}. Altınla doldur`}
+        onPress={askRefill}
+        style={styles.energy}>
+        <View style={{ width: 86, gap: 3 }}>
+          <View style={styles.row}>
+            <Text style={styles.small}>ENERJİ</Text>
+            <Text style={[styles.small, { color: colors.text }]}>
+              {wallet.energy}/{wallet.energyMax}
+            </Text>
+          </View>
+          <ProgressBar value={wallet.energy / wallet.energyMax} color={colors.friend} height={6} />
         </View>
-        <ProgressBar value={wallet.energy / wallet.energyMax} color={colors.friend} height={6} />
-      </View>
+        <View style={[styles.plus, { backgroundColor: colors.gold }]}>
+          <Text style={[styles.plusText, { color: '#2A1C00' }]}>+</Text>
+        </View>
+      </Pressable>
       <View style={styles.chip}>
         <Text style={styles.chipText}>{formatAmount(wallet.money)}</Text>
       </View>
       <View style={[styles.chip, { backgroundColor: colors.goldBg, paddingRight: 3 }]}>
-        <Text style={[styles.chipText, { color: colors.gold }]}>{formatAmount(wallet.gold)} altın</Text>
+        <Text style={[styles.chipText, { color: colors.gold }]}>{formatGold(wallet.gold)} altın</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Altın satın al"
@@ -55,6 +89,7 @@ const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: 20, fontWeight: '800' },
   subtitle: { fontSize: 11, fontWeight: '600' },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
+  energy: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
   small: { color: colors.muted, fontSize: 10.5, fontWeight: '600' },
   chip: {
     height: 34,

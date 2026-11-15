@@ -25,3 +25,10 @@ export function formatAmount(value: number | string, opts: { decimals?: number }
   }
   return n.toLocaleString('tr-TR');
 }
+
+// Altın oyunun değerli para birimi: kısaltılmaz, tam yazılır (95.957 ya da 12,5).
+export function formatGold(value: number | string): string {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '0';
+  return n.toLocaleString('tr-TR', { maximumFractionDigits: 2 });
+}

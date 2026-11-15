@@ -8,8 +8,9 @@ import { colors } from '@/theme';
 
 export type Quests = {
   resets_at: string;
-  quests: { key: string; title: string; target: number; gold: number; route: string; progress: number; claimed: boolean }[];
+  quests: { key: string; title: string; target: number; gold: number; money?: number; route: string; progress: number; claimed: boolean }[];
   bonus_gold: number;
+  bonus_money?: number;
   bonus_claimed: boolean;
   daily_claimed: boolean;
   daily_streak: number | null;
@@ -93,6 +94,7 @@ export function QuestsPanel({ data, busy, act, now }: { data: Quests | null; bus
                   </Text>
                   <Text style={styles.small}>
                     {formatGold(q.progress)} / {formatGold(q.target)} · +{formatGold(q.gold)} {t('altın')}
+                    {q.money ? ` + ${formatGold(q.money)} ${t('para')}` : ''}
                   </Text>
                 </Pressable>
                 {q.claimed ? (
@@ -101,7 +103,7 @@ export function QuestsPanel({ data, busy, act, now }: { data: Quests | null; bus
                   <SmallReward
                     label={`+${formatGold(q.gold)}`}
                     disabled={busy}
-                    onPress={() => act('claim_quest', { p_quest: q.key }, (g) => t('Görev · +{g} altın', { g: formatGold(Number(g)) }))}
+                    onPress={() => act('claim_quest', { p_quest: q.key }, (g) => t('Görev · +{g} altın', { g: formatGold(Number(g)) }) + (q.money ? ` · +${formatGold(q.money)} ${t('para')}` : ''))}
                   />
                 ) : (
                   <Pressable accessibilityRole="button" accessibilityLabel={t('{q} ekranına git', { q: t(q.title) })} onPress={() => router.navigate(q.route as Href)} style={styles.go}>
@@ -117,7 +119,10 @@ export function QuestsPanel({ data, busy, act, now }: { data: Quests | null; bus
         <View style={[styles.row, styles.bonus]}>
           <View style={{ flex: 1 }}>
             <Text style={[styles.bold, { color: colors.gold }]}>{t('Hepsini bitir bonusu')}</Text>
-            <Text style={styles.small}>+{formatGold(data.bonus_gold)} {t('altın')}</Text>
+            <Text style={styles.small}>
+              +{formatGold(data.bonus_gold)} {t('altın')}
+              {data.bonus_money ? ` + ${formatGold(data.bonus_money)} ${t('para')}` : ''}
+            </Text>
           </View>
           {data.bonus_claimed ? (
             <Text style={styles.claimed}>✓</Text>
@@ -125,7 +130,7 @@ export function QuestsPanel({ data, busy, act, now }: { data: Quests | null; bus
             <SmallReward
               label={t('Al')}
               disabled={busy || !allClaimed}
-              onPress={() => act('claim_quest_bonus', {}, (g) => t('Bonus · +{g} altın', { g: formatGold(Number(g)) }))}
+              onPress={() => act('claim_quest_bonus', {}, (g) => t('Bonus · +{g} altın', { g: formatGold(Number(g)) }) + (data.bonus_money ? ` · +${formatGold(data.bonus_money)} ${t('para')}` : ''))}
             />
           )}
         </View>

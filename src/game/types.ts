@@ -16,6 +16,9 @@ export type Player = {
   region_id: number;
   factory_id: number | null;
   work_exp: number;
+  travel_to: number | null;
+  travel_started_at: string | null;
+  travel_arrives_at: string | null;
 };
 
 export type PerkTraining = {
@@ -76,4 +79,19 @@ export type Economy = {
   factories: FactoryRow[];
   storage: { resource: ResourceKey; amount: number }[];
   my_factories: MyFactory[];
+};
+
+// region_info() dönüşü
+export type RegionInfo = {
+  id: number;
+  name: string;
+  state: string | null;
+  is_capital: boolean;
+  indexes: { health: number; education: number; military: number; development: number };
+  resources: { key: ResourceKey; idx: number }[];
+  factories: number;
+  present: number;
+  residents: number;
+  neighbors: string[];
+  travel: { km: number; seconds: number; money: number };
 };

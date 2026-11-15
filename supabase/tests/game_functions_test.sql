@@ -180,6 +180,41 @@ select bool_and(p.money = (select coalesce(sum(amount),0) from public.ledger l w
 from public.players p;
 select bool_and(pr.amount = (select sum(amount) from public.ledger l where l.player_id = pr.player_id and l.currency = pr.resource)) as depo_tutarli
 from public.player_resources pr;
+
+-- 12) Harita ve seyahat: ücret, yoldayken çalışamama, altınla varış, komşular
+reset role;
+select * from private.admin_grant('Isci', 0, 10, 'test');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select r->>'name' as il, r->'travel' as yol, jsonb_array_length(r->'neighbors') as komsu
+from (select public.region_info((select id from public.regions where name = 'Ankara')) r) x;
+select money as once from public.get_me();
+select travel_to is not null as yolda, money as sonra from public.travel((select id from public.regions where name = 'Ankara'));
+do $$ begin
+  perform public.work(10);
+  raise exception 'HATA: yoldayken çalışıldı';
+exception when others then
+  if sqlerrm <> 'yoldasın, varınca yapabilirsin' then raise; end if;
+end $$;
+do $$ begin
+  perform public.travel((select id from public.regions where name = 'İzmir'));
+  raise exception 'HATA: yoldayken ikinci yolculuk başladı';
+exception when others then
+  if sqlerrm <> 'yoldasın, varınca yapabilirsin' then raise; end if;
+end $$;
+select public.rush_travel() as altin;
+select (select name from public.regions where id = region_id) as konum, travel_to, gold from public.get_me();
+do $$ begin
+  perform public.work(10);
+  raise exception 'HATA: başka bölgedeki fabrikada çalışıldı';
+exception when others then
+  if sqlerrm <> 'fabrika bulunduğun bölgede değil' then raise; end if;
+end $$;
+reset role;
+select count(*) as il_sayisi, count(lat) as koordinatli from public.regions;
+select count(*) as komsuluk from public.region_neighbors;
+select count(*) as devlet_fabrikasi from public.factories where owner_id is null;
+select count(*) filter (where idx > 0) as altin_olan_il from public.region_resources where resource = 'gold';
 set role authenticated;
 -- 9) Başka oyuncunun herkese açık bilgisi görünür, bakiyesi görünmez
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);

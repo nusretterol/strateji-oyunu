@@ -6,15 +6,32 @@ import { useWallet } from '@/game/useWallet';
 import { colors, sections, type SectionKey } from '@/theme';
 
 // Bir bölümün içerik alanı: bölüm renginde sol kenar, üst çubuk ve içerik.
-export function Screen({ section, title, subtitle, children }: { section: SectionKey | 'magaza'; title: string; subtitle: string; children: ReactNode }) {
+// scroll=false: içerik kendi hareketini yönetir (ör. kaydırılıp yakınlaştırılan harita).
+export function Screen({
+  section,
+  title,
+  subtitle,
+  children,
+  scroll = true,
+}: {
+  section: SectionKey | 'magaza';
+  title: string;
+  subtitle: string;
+  children: ReactNode;
+  scroll?: boolean;
+}) {
   const accent = section === 'magaza' ? colors.gold : sections[section].color;
   const wallet = useWallet();
   return (
     <View style={[styles.stage, { borderLeftColor: accent }]}>
       <TopBar title={title} subtitle={subtitle} accent={accent} wallet={wallet} />
-      <ScrollView contentContainerStyle={styles.content} style={{ flex: 1 }}>
-        {children}
-      </ScrollView>
+      {scroll ? (
+        <ScrollView contentContainerStyle={styles.content} style={{ flex: 1 }}>
+          {children}
+        </ScrollView>
+      ) : (
+        <View style={[styles.content, { flex: 1 }]}>{children}</View>
+      )}
     </View>
   );
 }

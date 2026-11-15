@@ -2,24 +2,29 @@ import { memo, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
 
-import { MAP_HEIGHT, MAP_REGIONS, MAP_WIDTH, type MapRegion } from '@/game/mapData';
+import { devColor } from '@/game/devScore';
+import { MAP_HEIGHT, MAP_REGIONS, MAP_WIDTH } from '@/game/mapData';
 import { colors } from '@/theme';
 
 const MIN_SCALE = 1;
-const MAX_SCALE = 5;
+const MAX_SCALE = 6;
+const LABEL_SCALE = 1.8; // bu yakınlıktan sonra tüm il adları görünür
 
 type Props = {
   current: string | null; // bulunduğun il
   selected: string | null;
   destination: string | null; // yolculuk hedefi
+  scores: Record<string, number>; // il adı → gelişmişlik puanı
   onSelect: (name: string) => void;
 };
 
 // Kaydırılıp iki parmakla yakınlaştırılabilen il haritası. İllere dokununca seçilir.
-export function MapView({ current, selected, destination, onSelect }: Props) {
+export function MapView({ current, selected, destination, scores, onSelect }: Props) {
   const [size, setSize] = useState({ w: 0, h: 0 });
+  const [labels, setLabels] = useState(false);
   const scale = useSharedValue(1);
   const tx = useSharedValue(0);
   const ty = useSharedValue(0);
@@ -48,6 +53,10 @@ export function MapView({ current, selected, destination, onSelect }: Props) {
       'worklet';
       scale.value = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale.value * e.scaleChange));
     },
+    onDeactivate: () => {
+      'worklet';
+      scheduleOnRN(setLabels, scale.value >= LABEL_SCALE);
+    },
   });
 
   const gesture = useSimultaneousGestures(pan, pinch);
@@ -67,7 +76,14 @@ export function MapView({ current, selected, destination, onSelect }: Props) {
         <GestureDetector gesture={gesture}>
           <Animated.View style={[{ width: mapW, height: mapH }, style]}>
             <Svg width={mapW} height={mapH} viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}>
-              <Regions current={current} selected={selected} destination={destination} onSelect={onSelect} />
+              <Regions
+                current={current}
+                selected={selected}
+                destination={destination}
+                scores={scores}
+                onSelect={onSelect}
+                labels={labels}
+              />
             </Svg>
           </Animated.View>
         </GestureDetector>
@@ -76,30 +92,56 @@ export function MapView({ current, selected, destination, onSelect }: Props) {
   );
 }
 
-const Regions = memo(function Regions({ current, selected, destination, onSelect }: Props) {
+const Regions = memo(function Regions({
+  current,
+  selected,
+  destination,
+  scores,
+  onSelect,
+  labels,
+}: Props & { labels: boolean }) {
   const highlighted = [current, destination, selected].filter(Boolean) as string[];
   const byName = (n: string) => MAP_REGIONS.find((r) => r.name === n);
   return (
     <G>
+      {/* İller gelişmişlik renginde; koyu ve keskin sınır çizgisi */}
       {MAP_REGIONS.map((r) => (
         <Path
           key={r.name}
           d={r.d}
-          fill={fillFor(r, current, selected, destination)}
-          stroke={colors.line}
-          strokeWidth={0.7}
+          fill={devColor(scores[r.name])}
+          fillOpacity={0.78}
+          stroke={colors.bg}
+          strokeWidth={1.1}
+          strokeLinejoin="round"
           onPress={() => onSelect(r.name)}
         />
       ))}
+      {/* Yakınlaşınca tüm il adları */}
+      {labels
+        ? MAP_REGIONS.filter((r) => !highlighted.includes(r.name)).map((r) => (
+            <SvgText
+              key={`l-${r.name}`}
+              x={r.cx}
+              y={r.cy + 2}
+              fontSize={6.5}
+              fontWeight="bold"
+              fill={colors.bg}
+              textAnchor="middle">
+              {r.name}
+            </SvgText>
+          ))
+        : null}
       {/* Vurgulu illerin kenarı ve etiketi en üstte çizilir */}
       {highlighted.map((n, i) => {
         const r = byName(n);
         if (!r) return null;
-        const c = n === selected ? colors.gold : n === destination ? colors.money : colors.friend;
+        const c = n === selected ? colors.text : n === destination ? colors.money : colors.friend;
         return (
           <G key={`${n}-${i}`}>
-            <Path d={r.d} fill="none" stroke={c} strokeWidth={1.6} />
-            {n === current ? <Circle cx={r.cx} cy={r.cy} r={3.2} fill={colors.friend} stroke={colors.bg} strokeWidth={1} /> : null}
+            <Path d={r.d} fill="none" stroke={colors.bg} strokeWidth={3.4} strokeLinejoin="round" />
+            <Path d={r.d} fill="none" stroke={c} strokeWidth={1.8} strokeLinejoin="round" />
+            {n === current ? <Circle cx={r.cx} cy={r.cy} r={3.2} fill={colors.friend} stroke={colors.bg} strokeWidth={1.2} /> : null}
             {/* Okunurluk için önce koyu kontur, üstüne yazı */}
             <SvgText x={r.cx} y={r.cy - 6} fontSize={11} fontWeight="bold" fill={colors.bg} stroke={colors.bg} strokeWidth={3} textAnchor="middle">
               {r.name}
@@ -113,13 +155,6 @@ const Regions = memo(function Regions({ current, selected, destination, onSelect
     </G>
   );
 });
-
-function fillFor(r: MapRegion, current: string | null, selected: string | null, destination: string | null) {
-  if (r.name === selected) return '#5A4B2A';
-  if (r.name === current) return '#1F5E52';
-  if (r.name === destination) return '#24486B';
-  return colors.panelAlt;
-}
 
 const styles = StyleSheet.create({
   wrap: {

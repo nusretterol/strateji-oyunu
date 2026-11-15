@@ -5,6 +5,7 @@ import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { GameButton, Panel, ProgressBar } from '@/components/ui';
 import { MapView } from '@/features/MapView';
+import { devColor, devLabel, devLevels } from '@/game/devScore';
 import { formatAmount } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { humanDuration } from '@/game/perkQuote';
@@ -18,6 +19,7 @@ export default function Harita() {
   const { player, region, config, refresh } = useGame();
   const now = useNow();
   const [ids, setIds] = useState<Record<string, number>>({});
+  const [scores, setScores] = useState<Record<string, number>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [info, setInfo] = useState<RegionInfo | null>(null);
   const [busy, setBusy] = useState(false);
@@ -29,8 +31,12 @@ export default function Harita() {
   useEffect(() => {
     supabase
       .from('regions')
-      .select('id,name')
-      .then(({ data }) => setIds(Object.fromEntries((data ?? []).map((r: { id: number; name: string }) => [r.name, r.id]))));
+      .select('id,name,dev_score')
+      .then(({ data }) => {
+        const rows = (data ?? []) as { id: number; name: string; dev_score: number }[];
+        setIds(Object.fromEntries(rows.map((r) => [r.name, r.id])));
+        setScores(Object.fromEntries(rows.map((r) => [r.name, r.dev_score])));
+      });
   }, []);
 
   const names = useMemo(() => Object.fromEntries(Object.entries(ids).map(([n, id]) => [id, n])), [ids]);
@@ -106,8 +112,24 @@ export default function Harita() {
         scroll={false}>
         <View style={styles.cols}>
           <View style={{ flex: 1, gap: 4 }}>
-            <MapView current={region?.name ?? null} selected={selected} destination={destination} onSelect={select} />
-            <Text style={styles.attrib}>İki parmakla yakınlaştır · Harita verisi © OpenStreetMap katkıcıları</Text>
+            <View style={styles.legend} accessibilityLabel="Gelişmişlik renkleri">
+              {devLevels.map((l) => (
+                <View key={l.score} style={styles.legendItem}>
+                  <View style={[styles.legendSwatch, { backgroundColor: l.color }]}>
+                    <Text style={styles.legendNum}>{l.score}</Text>
+                  </View>
+                  <Text style={styles.small}>{l.label}</Text>
+                </View>
+              ))}
+            </View>
+            <MapView
+              current={region?.name ?? null}
+              selected={selected}
+              destination={destination}
+              scores={scores}
+              onSelect={select}
+            />
+            <Text style={styles.attrib}>İki parmakla yakınlaştır, il adları görünsün · Harita verisi © OpenStreetMap katkıcıları</Text>
           </View>
 
           <ScrollView style={{ width: 250, flexGrow: 0 }} contentContainerStyle={{ gap: 10 }}>
@@ -134,7 +156,13 @@ export default function Harita() {
               </Panel>
             ) : (
               <Panel>
-                <Text style={styles.title}>{info.name}</Text>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.title}>{info.name}</Text>
+                  <View style={[styles.scoreBadge, { backgroundColor: devColor(scores[info.name]) }]}>
+                    <Text style={styles.legendNum}>{scores[info.name] ?? '–'}</Text>
+                  </View>
+                </View>
+                <Text style={[styles.small, { color: devColor(scores[info.name]) }]}>{devLabel(scores[info.name])}</Text>
                 <Text style={styles.muted}>
                   {info.state ?? 'Devletsiz'}
                   {info.is_capital ? ' · Başkent' : ''}
@@ -211,6 +239,11 @@ const styles = StyleSheet.create({
   muted: { color: colors.muted, fontSize: 12 },
   small: { color: colors.faint, fontSize: 11 },
   attrib: { color: colors.faint, fontSize: 10 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  legendSwatch: { width: 18, height: 18, borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
+  legendNum: { color: colors.bg, fontSize: 11, fontWeight: '900' },
+  scoreBadge: { width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   grid: { flexDirection: 'row', gap: 4 },
   idx: { flex: 1, backgroundColor: colors.panelAlt, borderRadius: 8, paddingVertical: 4, alignItems: 'center' },

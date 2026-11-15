@@ -16,6 +16,8 @@ type GameState = {
   // Şifre sıfırlama akışında kod doğrulanınca yeni şifre ekranını göstermek için.
   needsPassword: boolean;
   setNeedsPassword: (v: boolean) => void;
+  // Hesap askıya alındıysa sunucunun mesajı (oyun yerine gösterilir)
+  blocked: string | null;
 };
 
 const GameContext = createContext<GameState | null>(null);
@@ -34,6 +36,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [region, setRegion] = useState<Region | null>(null);
   const [config, setConfig] = useState<Record<string, number>>({});
   const [needsPassword, setNeedsPassword] = useState(false);
+  const [blocked, setBlocked] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     const { data: s } = await supabase.auth.getSession();
@@ -42,6 +45,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
       return;
     }
     const { data, error } = await supabase.rpc('get_me');
+    if (error && error.message.startsWith('hesabın askıya alındı')) {
+      setBlocked(error.message);
+      setPlayer(null);
+      return;
+    }
+    setBlocked(null);
     if (error || !data) {
       // "oyuncu bulunamadı": oturum açık ama karakter henüz oluşturulmamış.
       setPlayer(null);
@@ -97,8 +106,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ ready, session, player, perk, region, config, refresh, signOut, needsPassword, setNeedsPassword }),
-    [ready, session, player, perk, region, config, refresh, signOut, needsPassword],
+    () => ({ ready, session, player, perk, region, config, refresh, signOut, needsPassword, setNeedsPassword, blocked }),
+    [ready, session, player, perk, region, config, refresh, signOut, needsPassword, blocked],
   );
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
 }

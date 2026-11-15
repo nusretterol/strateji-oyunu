@@ -454,6 +454,54 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002
 select p->>'nickname' as profil, p->>'level' as seviye, p->'state'->>'name' as devlet, p->>'is_me' as ben, p ? 'money' as para_gorunuyor
 from (select public.player_profile('nusret') p) x;
 reset role;
+
+-- 19) Yönetim: yetki, şikayet, susturma, ban, bakiye, ayar, bağlantılı hesap
+reset role;
+update public.players set role = 'admin' where nickname = 'Nusret';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+do $$ begin
+  perform public.mod_overview();
+  raise exception 'HATA: oyuncu yönetim ekranını açtı';
+exception when others then
+  if sqlerrm <> 'yetkin yok' then raise; end if;
+end $$;
+select public.record_session('kurulum-A');
+select public.report_message((select max(id) from public.chat_messages where channel = 'world'), 'hakaret');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.record_session('kurulum-A');
+select jsonb_array_length(public.mod_overview()->'reports') as sikayet;
+select public.admin_player('isci')->'linked' as bagli_hesaplar;
+select public.mod_mute('Isci', 60, 'test') is not null as susturuldu;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+do $$ begin
+  perform public.send_message('world', 'beni duyan var mı');
+  raise exception 'HATA: susturulan yazdı';
+exception when others then
+  if sqlerrm not like 'sohbette susturuldun%' then raise; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.admin_grant_balance('isci', 1000, 5, 'test') as bakiye;
+select public.admin_set_config('chat_cooldown_sec', 5);
+select value as yeni_ayar from public.game_config where key = 'chat_cooldown_sec';
+select public.admin_ban('isci', 24, 'kural ihlali') is not null as banlandi;
+do $$ begin
+  perform public.admin_ban('nusret', 1, 'x');
+  raise exception 'HATA: kendini banladı';
+exception when others then
+  if sqlerrm <> 'kendini banlayamazsın' then raise; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+do $$ begin
+  perform public.get_me();
+  raise exception 'HATA: banlı oyuncu girdi';
+exception when others then
+  if sqlerrm not like 'hesabın askıya alındı%' then raise; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.admin_ban('isci', 0) is null as ban_kalkti;
+select jsonb_array_length(public.mod_overview()->'actions') as islem_kaydi;
+reset role;
 set role authenticated;
 -- 9) Başka oyuncunun herkese açık bilgisi görünür, bakiyesi görünmez
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);

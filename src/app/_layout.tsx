@@ -1,10 +1,11 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Slot } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Updates from 'expo-updates';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
@@ -13,17 +14,48 @@ import { CreateCharacterScreen } from '@/features/CreateCharacterScreen';
 import { LoginScreen } from '@/features/LoginScreen';
 import { SetPasswordScreen } from '@/features/SetPasswordScreen';
 import { GameProvider, useGame } from '@/game/GameProvider';
+import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
 
 // Oturum yoksa giriş, karakter yoksa vatan seçimi, ikisi de varsa oyun.
+// Bu kurulumun kalıcı kimliği (çoklu hesap tespiti için oturum kaydına eklenir).
+async function installId() {
+  const key = 'sv.install_id';
+  let id = await AsyncStorage.getItem(key);
+  if (!id) {
+    id = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+    await AsyncStorage.setItem(key, id);
+  }
+  return id;
+}
+
 function Gate() {
-  const { ready, session, player, needsPassword } = useGame();
+  const { ready, session, player, needsPassword, blocked, signOut } = useGame();
+  const playerId = player?.id;
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
+
+  // Oyuncu girince oturum kaydı (IP sunucuda özetlenir)
+  useEffect(() => {
+    if (!playerId) return;
+    installId().then((id) => supabase.rpc('record_session', { p_install: id }));
+  }, [playerId]);
+
+  if (blocked) {
+    return (
+      <View style={[styles.root, styles.center, { gap: 12, padding: 24 }]}>
+        <Text style={{ color: colors.enemy, fontSize: 20, fontWeight: '800' }}>Hesabın askıya alındı</Text>
+        <Text style={{ color: colors.muted, textAlign: 'center' }}>{blocked}</Text>
+        <Pressable accessibilityRole="button" onPress={signOut} style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Text style={{ color: colors.text, fontWeight: '800' }}>Çıkış yap</Text>
+        </Pressable>
+      </View>
+    );
+  }
 
   if (!ready) {
     return (

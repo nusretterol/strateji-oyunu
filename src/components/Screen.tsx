@@ -14,13 +14,13 @@ export function Screen({
   children,
   scroll = true,
 }: {
-  section: SectionKey | 'magaza' | 'sohbet';
+  section: SectionKey | 'magaza' | 'sohbet' | 'yonetim';
   title: string;
   subtitle: string;
   children: ReactNode;
   scroll?: boolean;
 }) {
-  const accent = section === 'magaza' ? colors.gold : section === 'sohbet' ? colors.money : sections[section].color;
+  const accent = section === 'magaza' ? colors.gold : section === 'sohbet' ? colors.money : section === 'yonetim' ? colors.enemy : sections[section].color;
   const wallet = useWallet();
   return (
     <View style={[styles.stage, { borderLeftColor: accent }]}>

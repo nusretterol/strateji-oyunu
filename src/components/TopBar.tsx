@@ -13,7 +13,8 @@ export type Wallet = { energy: number; energyMax: number; money: number; gold: n
 
 // Her ekranın üst çubuğu: bölüm adı solda, enerji / para / altın sağda.
 export function TopBar({ title, subtitle, accent, wallet }: { title: string; subtitle: string; accent: string; wallet: Wallet }) {
-  const { config, refresh } = useGame();
+  const { config, refresh, player } = useGame();
+  const staff = player?.role === 'admin' || player?.role === 'moderator';
   const missing = Math.max(0, wallet.energyMax - wallet.energy);
   const refillCost = Math.ceil(missing / 10) * (config.energy_refill_gold_per_10 ?? 1);
 
@@ -60,6 +61,11 @@ export function TopBar({ title, subtitle, accent, wallet }: { title: string; sub
           <Text style={[styles.plusText, { color: '#2A1C00' }]}>+</Text>
         </View>
       </Pressable>
+      {staff ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Yönetim" onPress={() => router.navigate('/yonetim')} style={styles.iconBtn}>
+          <Ionicons name="shield-half" size={20} color={colors.enemy} />
+        </Pressable>
+      ) : null}
       <Pressable accessibilityRole="button" accessibilityLabel="Sohbet" onPress={() => router.navigate('/sohbet')} style={styles.iconBtn}>
         <Ionicons name="chatbubbles" size={20} color={colors.money} />
       </Pressable>

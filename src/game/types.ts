@@ -19,6 +19,8 @@ export type Player = {
   travel_to: number | null;
   travel_started_at: string | null;
   travel_arrives_at: string | null;
+  role: 'player' | 'moderator' | 'admin';
+  muted_until: string | null;
 };
 
 export type PerkTraining = {

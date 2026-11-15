@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 
 import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
-import { GameButton, Panel, PanelTitle, ProgressBar } from '@/components/ui';
+import { GameButton, Loading, Panel, PanelTitle, ProgressBar } from '@/components/ui';
 import { formatAmount, formatGold } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { resourceNames, resourceUnits, type Economy, type FactoryRow, type MyFactory, type ResourceKey } from '@/game/types';
@@ -38,8 +38,10 @@ export default function Ekonomi() {
   const clearToast = useCallback(() => setToast(null), []);
   const notify = useCallback((text: string, tone: 'reward' | 'error') => setToast({ id: Date.now(), text, tone }), []);
 
+  const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc('economy_overview');
+    setFailed(!!error);
     if (error) {
       setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
       return;
@@ -88,7 +90,7 @@ export default function Ekonomi() {
         {tab === 'pazar' ? (
           <MarketTab notify={notify} />
         ) : !eco ? (
-          <ActivityIndicator color={colors.shop} style={{ marginTop: 30 }} />
+          <Loading failed={failed} onRetry={load} color={colors.shop} />
         ) : tab === 'fabrikalar' ? (
           <RegionTab eco={eco} busy={busy} onJoin={(f) => act('join_factory', { p_factory: f.id }, () => t('{f} fabrikasında işe girdin', { f: trName(f.name) }))} />
         ) : tab === 'benim' ? (

@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { Screen } from '@/components/Screen';
 import { ArmyTab, orderText, type ArmyOrder } from '@/features/ArmyTab';
 import { Toast, type ToastMsg } from '@/components/Toast';
-import { GameButton, Panel, PanelTitle } from '@/components/ui';
+import { GameButton, Loading, Panel, PanelTitle } from '@/components/ui';
 import { formatAmount, formatGold } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { resourceColors } from '@/game/resourceColors';
@@ -42,8 +42,10 @@ export default function Savas() {
   const [order, setOrder] = useState<ArmyOrder | null>(null);
   const [bonus, setBonus] = useState(0);
 
+  const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
     const [{ data: d, error }, { data: a }] = await Promise.all([supabase.rpc('wars_overview'), supabase.rpc('army_overview')]);
+    setFailed(!!error);
     if (error) {
       setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
       return;
@@ -143,7 +145,7 @@ export default function Savas() {
         </View>
 
         {!data ? (
-          <ActivityIndicator color={colors.enemy} />
+          <Loading failed={failed} onRetry={load} color={colors.enemy} />
         ) : tab === 'cephanelik' ? (
           <Armory data={data} busy={busy} onCraft={craft} />
         ) : tab === 'ordu' ? (

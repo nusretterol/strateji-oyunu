@@ -2,7 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import type { PerkTraining, Player, Region } from '@/game/types';
-import { translateError } from '@/i18n';
+import { t, translateError } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 
 type GameState = {
@@ -26,7 +26,11 @@ const GameContext = createContext<GameState | null>(null);
 // Veritabanı hata mesajlarını oyuncuya gösterilecek metne çevirir.
 export function errorText(e: unknown): string {
   const msg = typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e);
-  return translateError(msg || 'Bir hata oluştu, tekrar dene.');
+  // Teknik veritabanı/ağ hataları oyuncuya anlaşılır bir cümleyle gösterilir.
+  if (/deadlock|could not serialize|canceling statement|timeout/i.test(msg)) return t('Sunucu şu an yoğun, birkaç saniye sonra tekrar dene.');
+  if (/duplicate key|unique constraint/i.test(msg)) return t('Bu işlem az önce yapılmış. Sayfayı yenile.');
+  if (/Failed to fetch|Network request failed|NetworkError/i.test(msg)) return t('İnternet bağlantını kontrol et.');
+  return translateError(msg || t('Bir hata oluştu, tekrar dene.'));
 }
 
 export function GameProvider({ children }: { children: ReactNode }) {

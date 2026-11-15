@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+
+import { t } from '@/i18n';
 
 import { colors, radius, touch } from '@/theme';
 
@@ -85,3 +87,14 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { color: colors.text, fontSize: 14, fontWeight: '800' },
 });
+
+// Veri gelene kadar dönen gösterge; yükleme başarısız olursa "Tekrar dene" düğmesi.
+export function Loading({ failed, onRetry, color }: { failed: boolean; onRetry: () => void; color: string }) {
+  if (!failed) return <ActivityIndicator color={color} style={{ marginTop: 30 }} />;
+  return (
+    <View style={{ alignItems: 'center', gap: 10, marginTop: 30 }}>
+      <Text style={{ color: colors.muted, textAlign: 'center' }}>{t('Bilgiler yüklenemedi. Bağlantını kontrol edip tekrar dene.')}</Text>
+      <GameButton label={t('Tekrar dene')} onPress={onRetry} style={{ minWidth: 160 }} />
+    </View>
+  );
+}

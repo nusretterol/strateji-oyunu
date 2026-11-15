@@ -238,6 +238,9 @@ select private.change_item('00000000-0000-0000-0000-000000000001', 'ore', 100, '
 select private.admin_refill_energy('Nusret');
 select gold from private.admin_grant('Isci', 0, 100, 'test');
 select private.admin_refill_energy('Isci');
+-- Devrimi yalnız o ilde ikamet eden başlatır
+select home_region_id as isci_home from public.players where nickname = 'Isci' \gset
+update public.players set home_region_id = region_id where nickname = 'Isci';
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
 select public.hit_war((select id from public.wars where kind = 'training'), 'attacker', 10) as egitim;
@@ -257,6 +260,10 @@ end $$;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 select (public.region_info((select id from public.regions where name = 'Ankara'))->>'can_revolt') as devrim_yapabilir;
 select public.start_revolution() as devrim_id \gset
+reset role;
+update public.players set home_region_id = :isci_home where nickname = 'Isci';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 select (public.hit_war(:devrim_id, 'attacker', 200)->>'damage')::int > 0 as devrimci_vurdu;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
 select public.hit_war(:devrim_id, 'defender', 10, 'tanks') as tankla_savunma;

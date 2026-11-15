@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import { Screen } from '@/components/Screen';
 import { SelectField } from '@/components/SelectField';
 import { Toast, type ToastMsg } from '@/components/Toast';
-import { GameButton, Panel, PanelTitle } from '@/components/ui';
+import { GameButton, Loading, Panel, PanelTitle } from '@/components/ui';
 import { devColor } from '@/game/devScore';
 import { formatGold } from '@/game/format';
 import { resourceColors } from '@/game/resourceColors';
@@ -106,8 +106,10 @@ export default function Siyaset() {
   const [toast, setToast] = useState<ToastMsg | null>(null);
   const clearToast = useCallback(() => setToast(null), []);
 
+  const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
     const { data: d, error } = await supabase.rpc('politics_overview');
+    setFailed(!!error);
     if (error) {
       setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
       return;
@@ -167,7 +169,7 @@ export default function Siyaset() {
         </View>
 
         {!data ? (
-          <ActivityIndicator color={colors.gold} />
+          <Loading failed={failed} onRetry={load} color={colors.gold} />
         ) : !data.state ? (
           <Panel>
             <Text style={styles.bold}>{t('İkamet ettiğin il bir devlete bağlı değil.')}</Text>

@@ -144,6 +144,42 @@ exception when others then
   if sqlerrm <> 'bölgede bu kaynak bugünlük tükendi' then raise; end if;
 end $$;
 reset role;
+
+-- 11) Pazar ve döviz: satış teklifi, kısmi alım, alış teklifi, iptal ve emanet iadesi
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.place_offer('sell', 'oil', 10, 250) as satis_id \gset
+do $$ begin
+  perform public.place_offer('sell', 'oil', 100000, 250);
+  raise exception 'HATA: depoda olmayan mal satışa kondu';
+exception when others then
+  if sqlerrm <> 'yetersiz kaynak' then raise; end if;
+end $$;
+do $$ begin
+  perform public.take_offer((select max(id) from public.market_offers), 1);
+  raise exception 'HATA: kendi teklifi kabul edildi';
+exception when others then
+  if sqlerrm <> 'kendi teklifini kabul edemezsin' then raise; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.take_offer(:satis_id, 4) as kismi_alim;
+select resource, amount from public.player_resources;
+select public.place_offer('buy', 'gold', 1, 9000) as alis_id \gset
+select money from public.get_me();
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.take_offer(:alis_id, 0.5) as altin_satildi;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.cancel_offer(:alis_id);
+select money, gold from public.get_me();
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select jsonb_array_length(public.market_book('oil')->'sells') as acik_satis, public.market_book('oil')->'last_price' as son_fiyat;
+select public.cancel_offer(:satis_id);
+reset role;
+select count(*) as acik_teklif from public.market_offers;
+select bool_and(p.money = (select coalesce(sum(amount),0) from public.ledger l where l.player_id = p.id and currency='money') + 50000) as para_defteri_tutarli
+from public.players p;
+select bool_and(pr.amount = (select sum(amount) from public.ledger l where l.player_id = pr.player_id and l.currency = pr.resource)) as depo_tutarli
+from public.player_resources pr;
 set role authenticated;
 -- 9) Başka oyuncunun herkese açık bilgisi görünür, bakiyesi görünmez
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);

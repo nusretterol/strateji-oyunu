@@ -27,6 +27,8 @@ insert into public.game_config (key, value, note) values
   ('factory_max_level', 100, null),
   ('factory_max_per_player', 10, null),
   ('state_factory_wage_pct', 40, 'devlet fabrikalarında maaş %'),
+  ('market_max_offers', 20, 'oyuncu başına açık pazar teklifi'),
+  ('market_max_price', 1000000000, 'birim fiyat tavanı'),
   ('work_xp', 20, 'çalışma başına deneyim'),
   ('xp_per_level', 100, 'seviye atlamak için gereken xp = seviye × bu değer'),
   ('start_money', 50000, 'yeni oyuncu başlangıç parası'),

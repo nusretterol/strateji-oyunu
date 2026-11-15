@@ -1,0 +1,324 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { GameButton, Panel, PanelTitle } from '@/components/ui';
+import { formatAmount } from '@/game/format';
+import { errorText, useGame } from '@/game/GameProvider';
+import { resourceColors } from '@/game/resourceColors';
+import { resourceNames, resourceUnits, type ResourceKey } from '@/game/types';
+import { supabase } from '@/lib/supabase';
+import { colors } from '@/theme';
+
+type Offer = { id: number; amount: number; price: number; mine: boolean; seller?: string; buyer?: string };
+type Book = {
+  item: ResourceKey;
+  unit_value: number;
+  have: number;
+  last_price: number | null;
+  sells: Offer[];
+  buys: Offer[];
+  mine: { id: number; side: 'sell' | 'buy'; item: ResourceKey; amount: number; price: number }[];
+};
+
+const items: ResourceKey[] = ['gold', 'oil', 'ore', 'uranium', 'diamonds'];
+
+// "12,5" ya da "12.5" yazılabilsin.
+function parseNum(s: string) {
+  const n = Number(s.replace(/\s/g, '').replace(',', '.'));
+  return Number.isFinite(n) ? n : NaN;
+}
+
+type Notify = (text: string, tone: 'reward' | 'error') => void;
+
+export function MarketTab({ notify }: { notify: Notify }) {
+  const { player, refresh } = useGame();
+  const [item, setItem] = useState<ResourceKey>('gold');
+  const [book, setBook] = useState<Book | null>(null);
+  const [busy, setBusy] = useState(false);
+  // Listeden seçilen teklif ve alınacak/satılacak miktar
+  const [picked, setPicked] = useState<{ side: 'sell' | 'buy'; offer: Offer } | null>(null);
+  const [takeAmount, setTakeAmount] = useState('');
+  // Yeni teklif formu
+  const [side, setSide] = useState<'sell' | 'buy'>('sell');
+  const [amount, setAmount] = useState('');
+  const [price, setPrice] = useState('');
+
+  const load = useCallback(async () => {
+    const { data, error } = await supabase.rpc('market_book', { p_item: item });
+    if (error) {
+      notify(errorText(error), 'error');
+      return;
+    }
+    setBook(data as Book);
+  }, [item, notify]);
+
+  useEffect(() => {
+    setBook(null);
+    setPicked(null);
+    load();
+  }, [load]);
+
+  async function run(fn: string, args: Record<string, unknown>, ok: string) {
+    setBusy(true);
+    const { error } = await supabase.rpc(fn, args);
+    setBusy(false);
+    if (error) {
+      notify(errorText(error), 'error');
+      return false;
+    }
+    notify(ok, 'reward');
+    await Promise.all([load(), refresh()]);
+    return true;
+  }
+
+  if (!player) return null;
+  const unit = resourceUnits[item];
+  const name = resourceNames[item];
+
+  async function take() {
+    if (!picked) return;
+    const n = parseNum(takeAmount);
+    if (!(n > 0)) return notify('Miktar yaz', 'error');
+    const verb = picked.side === 'sell' ? 'Aldın' : 'Sattın';
+    const ok = await run('take_offer', { p_offer: picked.offer.id, p_amount: n }, `${verb}: ${formatAmount(n)} ${unit} ${name}`);
+    if (ok) {
+      setPicked(null);
+      setTakeAmount('');
+    }
+  }
+
+  async function place() {
+    const a = parseNum(amount);
+    const p = parseNum(price);
+    if (!(a > 0) || !(p > 0)) return notify('Miktar ve fiyat yaz', 'error');
+    const ok = await run(
+      'place_offer',
+      { p_side: side, p_item: item, p_amount: a, p_price: p },
+      side === 'sell' ? 'Satış teklifin pazarda' : 'Alış teklifin pazarda',
+    );
+    if (ok) {
+      setAmount('');
+      setPrice('');
+    }
+  }
+
+  const takeN = parseNum(takeAmount);
+  const takeTotal = picked && takeN > 0 ? Math.ceil(Math.min(takeN, picked.offer.amount) * picked.offer.price) : 0;
+  const placeTotal = parseNum(amount) > 0 && parseNum(price) > 0 ? Math.ceil(parseNum(amount) * parseNum(price)) : 0;
+
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={styles.chips}>
+        {items.map((k) => (
+          <Pressable
+            key={k}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: item === k }}
+            onPress={() => setItem(k)}
+            style={[styles.chip, item === k && { borderColor: resourceColors[k], backgroundColor: colors.panel }]}>
+            <Text style={[styles.chipText, { color: item === k ? resourceColors[k] : colors.muted }]}>
+              {k === 'gold' ? 'Altın · döviz' : resourceNames[k]}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+
+      {!book ? (
+        <ActivityIndicator color={colors.shop} />
+      ) : (
+        <View style={styles.cols}>
+          <OfferList
+            title="Satanlar"
+            hint="En ucuz en üstte · seçip al"
+            offers={book.sells}
+            unit={unit}
+            who={(o) => o.seller ?? ''}
+            picked={picked?.side === 'sell' ? picked.offer.id : null}
+            onPick={(o) => {
+              setPicked({ side: 'sell', offer: o });
+              setTakeAmount(String(o.amount).replace('.', ','));
+            }}
+          />
+          <OfferList
+            title="Alanlar"
+            hint="En yüksek en üstte · seçip sat"
+            offers={book.buys}
+            unit={unit}
+            who={(o) => o.buyer ?? ''}
+            picked={picked?.side === 'buy' ? picked.offer.id : null}
+            onPick={(o) => {
+              setPicked({ side: 'buy', offer: o });
+              setTakeAmount(String(Math.min(o.amount, Number(book.have))).replace('.', ','));
+            }}
+          />
+
+          <View style={{ width: 250, gap: 10 }}>
+            {picked ? (
+              <Panel style={{ borderWidth: 2, borderColor: picked.side === 'sell' ? colors.friend : colors.gold }}>
+                <PanelTitle>{picked.side === 'sell' ? `${name} al` : `${name} sat`}</PanelTitle>
+                <Text style={styles.muted}>
+                  Birim fiyat {formatAmount(picked.offer.price)} · en fazla {formatAmount(picked.offer.amount)} {unit}
+                </Text>
+                <NumInput label="Miktar" value={takeAmount} onChange={setTakeAmount} />
+                <Text style={styles.bold}>
+                  {picked.side === 'sell' ? 'Ödeyeceğin' : 'Alacağın'}: {formatAmount(takeTotal)} para
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  <GameButton
+                    style={{ flex: 1 }}
+                    tone={picked.side === 'sell' ? 'friend' : 'gold'}
+                    label={picked.side === 'sell' ? 'Satın al' : 'Sat'}
+                    onPress={take}
+                    disabled={busy}
+                  />
+                  <GameButton tone="xp" label="Vazgeç" onPress={() => setPicked(null)} disabled={busy} />
+                </View>
+              </Panel>
+            ) : (
+              <Panel>
+                <PanelTitle>Teklif ver</PanelTitle>
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  {(['sell', 'buy'] as const).map((s) => (
+                    <Pressable
+                      key={s}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: side === s }}
+                      onPress={() => setSide(s)}
+                      style={[styles.chip, { flex: 1, alignItems: 'center' }, side === s && { borderColor: colors.shop, backgroundColor: colors.panelAlt }]}>
+                      <Text style={[styles.chipText, { color: side === s ? colors.shop : colors.muted }]}>{s === 'sell' ? 'Sat' : 'Al'}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Text style={styles.small}>
+                  Elinde: {formatAmount(book.have)} {unit}
+                  {book.last_price ? ` · son işlem ${formatAmount(book.last_price)}` : ''} · referans {formatAmount(book.unit_value)}
+                </Text>
+                <NumInput label={`Miktar (${unit})`} value={amount} onChange={setAmount} />
+                <NumInput label="Birim fiyat (para)" value={price} onChange={setPrice} />
+                <Text style={styles.muted}>
+                  {side === 'sell'
+                    ? `Mal emanete alınır. Satılınca ${formatAmount(placeTotal)} para alırsın.`
+                    : `${formatAmount(placeTotal)} para emanete alınır.`}
+                </Text>
+                <GameButton tone={side === 'sell' ? 'gold' : 'friend'} label="Pazara koy" onPress={place} disabled={busy} />
+              </Panel>
+            )}
+
+            {book.mine.length > 0 ? (
+              <Panel>
+                <PanelTitle>Açık tekliflerim</PanelTitle>
+                {book.mine.map((m) => (
+                  <View key={m.id} style={styles.mineRow}>
+                    <Text style={[styles.small, { flex: 1 }]} numberOfLines={1}>
+                      {m.side === 'sell' ? 'Satış' : 'Alış'} · {resourceNames[m.item]} {formatAmount(m.amount)} × {formatAmount(m.price)}
+                    </Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Teklifi iptal et"
+                      disabled={busy}
+                      onPress={() => run('cancel_offer', { p_offer: m.id }, 'Teklif iptal edildi, emanet geri döndü')}
+                      style={styles.cancel}>
+                      <Text style={{ color: colors.enemy, fontWeight: '800', fontSize: 12 }}>İptal</Text>
+                    </Pressable>
+                  </View>
+                ))}
+              </Panel>
+            ) : null}
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function OfferList({
+  title,
+  hint,
+  offers,
+  unit,
+  who,
+  picked,
+  onPick,
+}: {
+  title: string;
+  hint: string;
+  offers: Offer[];
+  unit: string;
+  who: (o: Offer) => string;
+  picked: number | null;
+  onPick: (o: Offer) => void;
+}) {
+  return (
+    <Panel style={{ flex: 1 }}>
+      <PanelTitle>{title}</PanelTitle>
+      <Text style={styles.small}>{hint}</Text>
+      {offers.length === 0 ? <Text style={styles.muted}>Teklif yok.</Text> : null}
+      {offers.map((o) => (
+        <Pressable
+          key={o.id}
+          accessibilityRole="button"
+          disabled={o.mine}
+          onPress={() => onPick(o)}
+          style={[styles.offer, picked === o.id && { borderColor: colors.shop }, o.mine && { opacity: 0.5 }]}>
+          <Text style={[styles.bold, { width: 86 }]}>{formatAmount(o.price)}</Text>
+          <Text style={[styles.muted, { flex: 1 }]} numberOfLines={1}>
+            {formatAmount(o.amount)} {unit}
+          </Text>
+          <Text style={styles.small} numberOfLines={1}>
+            {o.mine ? 'sen' : who(o)}
+          </Text>
+        </Pressable>
+      ))}
+    </Panel>
+  );
+}
+
+function NumInput({ label, value, onChange }: { label: string; value: string; onChange: (s: string) => void }) {
+  return (
+    <View style={{ gap: 3 }}>
+      <Text style={styles.small}>{label}</Text>
+      <TextInput
+        accessibilityLabel={label}
+        value={value}
+        onChangeText={onChange}
+        keyboardType="decimal-pad"
+        placeholder="0"
+        placeholderTextColor={colors.faint}
+        style={styles.input}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  cols: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { minHeight: 40, paddingHorizontal: 12, borderRadius: 10, borderWidth: 2, borderColor: colors.line, justifyContent: 'center' },
+  chipText: { fontSize: 13, fontWeight: '800' },
+  muted: { color: colors.muted, fontSize: 12 },
+  small: { color: colors.faint, fontSize: 11 },
+  bold: { color: colors.text, fontSize: 14, fontWeight: '700' },
+  offer: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 8,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    backgroundColor: colors.panelAlt,
+  },
+  input: {
+    minHeight: 44,
+    borderRadius: 10,
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    color: colors.text,
+    paddingHorizontal: 12,
+    fontSize: 15,
+  },
+  mineRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  cancel: { minHeight: 44, minWidth: 56, alignItems: 'center', justifyContent: 'center' },
+});

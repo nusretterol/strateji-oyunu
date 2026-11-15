@@ -8,23 +8,19 @@ import { GameButton, Panel, PanelTitle, ProgressBar } from '@/components/ui';
 import { formatAmount } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { resourceNames, resourceUnits, type Economy, type FactoryRow, type MyFactory, type ResourceKey } from '@/game/types';
+import { resourceColors } from '@/game/resourceColors';
+import { MarketTab } from '@/features/MarketTab';
 import { supabase } from '@/lib/supabase';
 import { colors, radius } from '@/theme';
 
-type Tab = 'fabrikalar' | 'benim' | 'depo';
+type Tab = 'fabrikalar' | 'benim' | 'depo' | 'pazar';
 const tabs: { key: Tab; label: string }[] = [
   { key: 'fabrikalar', label: 'Bölge fabrikaları' },
   { key: 'benim', label: 'Fabrikalarım' },
   { key: 'depo', label: 'Depo' },
+  { key: 'pazar', label: 'Pazar · döviz' },
 ];
 
-const resourceColors: Record<ResourceKey, string> = {
-  gold: colors.gold,
-  oil: '#7C8BA8',
-  ore: '#E0915A',
-  uranium: colors.friend,
-  diamonds: colors.money,
-};
 
 function wageText(f: { resource: ResourceKey; per10_wage: number }) {
   return f.resource === 'gold'
@@ -39,6 +35,7 @@ export default function Ekonomi() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<ToastMsg | null>(null);
   const clearToast = useCallback(() => setToast(null), []);
+  const notify = useCallback((text: string, tone: 'reward' | 'error') => setToast({ id: Date.now(), text, tone }), []);
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc('economy_overview');
@@ -87,7 +84,9 @@ export default function Ekonomi() {
           ))}
         </View>
 
-        {!eco ? (
+        {tab === 'pazar' ? (
+          <MarketTab notify={notify} />
+        ) : !eco ? (
           <ActivityIndicator color={colors.shop} style={{ marginTop: 30 }} />
         ) : tab === 'fabrikalar' ? (
           <RegionTab eco={eco} busy={busy} onJoin={(f) => act('join_factory', { p_factory: f.id }, () => `${f.name} fabrikasında işe girdin`)} />
@@ -250,7 +249,7 @@ function MyTab({ eco, busy, act }: { eco: Economy; busy: boolean; act: Act }) {
           <Panel>
             <Text style={styles.bold}>Henüz fabrikan yok.</Text>
             <Text style={styles.muted}>
-              Fabrika kurduğunda içinde çalışan herkesin üretiminden payını alırsın. Kaynaklar deponda birikir, pazarda satarsın.
+              Fabrika kurduğunda içinde çalışan herkesin üretiminden payını alırsın. Kaynaklar deponda birikir, Pazar sekmesinde satarsın.
             </Text>
           </Panel>
         ) : null}
@@ -306,7 +305,7 @@ function StorageTab({ eco }: { eco: Economy }) {
       <Panel style={{ flex: 1 }}>
         <PanelTitle>Depo</PanelTitle>
         {eco.storage.length === 0 ? (
-          <Text style={styles.muted}>Deponda kaynak yok. Fabrika kurduğunda üretimdeki payın buraya gelir.</Text>
+          <Text style={styles.muted}>Deponda kaynak yok. Fabrika kurduğunda üretimdeki payın ya da pazardan aldıkların buraya gelir.</Text>
         ) : (
           eco.storage.map((s) => (
             <View key={s.resource} style={[styles.rowBetween, styles.storageRow]}>
@@ -321,10 +320,6 @@ function StorageTab({ eco }: { eco: Economy }) {
             </View>
           ))
         )}
-      </Panel>
-      <Panel style={{ width: 230 }}>
-        <PanelTitle>Pazar</PanelTitle>
-        <Text style={styles.muted}>Kaynaklarını diğer oyunculara satacağın pazar sıradaki adımda geliyor.</Text>
       </Panel>
     </View>
   );

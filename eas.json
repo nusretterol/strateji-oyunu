@@ -12,10 +12,12 @@
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://jqfumxrcvdaiprjvyifc.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_tlrgVIW5Sk6GA058okaO2A_j4_VtbIN"
-      }
+      },
+      "channel": "preview"
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "channel": "production"
     }
   },
   "submit": {

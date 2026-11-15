@@ -41,6 +41,12 @@
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "backgroundColor": "#110E24"
+    "backgroundColor": "#110E24",
+    "owner": "nusretterol",
+    "extra": {
+      "eas": {
+        "projectId": "b66cc9ab-ea94-4ff9-a23e-7db0493ecd71"
+      }
+    }
   }
 }

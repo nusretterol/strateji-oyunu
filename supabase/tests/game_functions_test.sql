@@ -427,6 +427,33 @@ exception when others then
   if sqlerrm <> 'bu adım henüz yapılmadı' then raise; end if;
 end $$;
 reset role;
+
+-- 18) Sohbet ve profil
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.my_chat_channels() as kanallarim;
+select public.send_message('world', '  Merhaba   dünya ') is not null as gonderildi;
+do $$ begin
+  perform public.send_message('world', 'tekrar');
+  raise exception 'HATA: sınırsız mesaj atıldı';
+exception when others then
+  if sqlerrm not like 'biraz yavaş%' then raise; end if;
+end $$;
+do $$ begin
+  perform public.send_message('party:999999', 'sızma');
+  raise exception 'HATA: üyesi olmadığı kanala yazdı';
+exception when others then
+  if sqlerrm <> 'bu kanala yazamazsın' then raise; end if;
+end $$;
+reset role;
+insert into public.chat_messages (channel, player_id, nickname, body) values ('party:999999', null, 'gizli', 'gizli mesaj');
+set role authenticated;
+select count(*) as gorunen_gizli from public.chat_messages where channel = 'party:999999';
+select body from public.chat_history('world');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select p->>'nickname' as profil, p->>'level' as seviye, p->'state'->>'name' as devlet, p->>'is_me' as ben, p ? 'money' as para_gorunuyor
+from (select public.player_profile('nusret') p) x;
+reset role;
 set role authenticated;
 -- 9) Başka oyuncunun herkese açık bilgisi görünür, bakiyesi görünmez
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);

@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -59,6 +60,9 @@ export function TopBar({ title, subtitle, accent, wallet }: { title: string; sub
           <Text style={[styles.plusText, { color: '#2A1C00' }]}>+</Text>
         </View>
       </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Sohbet" onPress={() => router.navigate('/sohbet')} style={styles.iconBtn}>
+        <Ionicons name="chatbubbles" size={20} color={colors.money} />
+      </Pressable>
       <View style={styles.chip}>
         <Text style={styles.chipText}>{formatAmount(wallet.money)}</Text>
       </View>
@@ -90,6 +94,7 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 11, fontWeight: '600' },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
   energy: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
+  iconBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.panel, alignItems: 'center', justifyContent: 'center' },
   small: { color: colors.muted, fontSize: 10.5, fontWeight: '600' },
   chip: {
     height: 34,

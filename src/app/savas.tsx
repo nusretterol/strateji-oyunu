@@ -1,4 +1,4 @@
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -406,12 +406,16 @@ function TopList({ title, rows, color }: { title: string; rows: { nickname: stri
       <PanelTitle>{title}</PanelTitle>
       {rows.length === 0 ? <Text style={styles.small}>Henüz kimse vurmadı.</Text> : null}
       {rows.map((r, i) => (
-        <View key={r.nickname} style={styles.rowBetween}>
+        <Pressable
+          key={r.nickname}
+          accessibilityRole="link"
+          onPress={() => router.navigate({ pathname: '/oyuncu/[nick]', params: { nick: r.nickname } })}
+          style={[styles.rowBetween, { minHeight: 32 }]}>
           <Text style={styles.muted} numberOfLines={1}>
             {i + 1}. {r.nickname}
           </Text>
           <Text style={[styles.bold, { color }]}>{formatGold(r.damage)}</Text>
-        </View>
+        </Pressable>
       ))}
     </Panel>
   );

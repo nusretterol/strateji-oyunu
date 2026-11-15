@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -102,12 +102,10 @@ export default function AnaUs() {
             ) : perk ? (
               <GameButton tone="xp" label="Eğitim bitti · Topla" onPress={refresh} />
             ) : (
-              <Link href="/perkler" asChild>
-                <Pressable style={styles.empty}>
-                  <Text style={styles.muted}>Şu an eğitim yok.</Text>
-                  <Text style={[styles.bold, { color: colors.xp }]}>Perk başlat ›</Text>
-                </Pressable>
-              </Link>
+              <Pressable accessibilityRole="button" onPress={() => router.navigate('/perkler')} style={styles.empty}>
+                <Text style={styles.muted}>Şu an eğitim yok.</Text>
+                <Text style={[styles.bold, { color: colors.xp }]}>Perk başlat ›</Text>
+              </Pressable>
             )}
             <View style={{ flex: 1 }} />
             <Text style={styles.muted}>Altın madeni · bölge rezervi bitene kadar altın da verir</Text>

@@ -1,15 +1,20 @@
-import { Link, usePathname } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router, usePathname } from 'expo-router';
+import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, sections, type SectionKey } from '@/theme';
 
-const routes: { key: SectionKey; href: '/' | '/harita' | '/perkler' | '/savas' | '/siyaset' | '/pazar' }[] = [
-  { key: 'index', href: '/' },
-  { key: 'harita', href: '/harita' },
-  { key: 'perkler', href: '/perkler' },
-  { key: 'savas', href: '/savas' },
-  { key: 'siyaset', href: '/siyaset' },
-  { key: 'pazar', href: '/pazar' },
+type IconName = ComponentProps<typeof Ionicons>['name'];
+type Href = '/' | '/harita' | '/perkler' | '/savas' | '/siyaset' | '/pazar';
+
+const routes: { key: SectionKey; href: Href; icon: IconName }[] = [
+  { key: 'index', href: '/', icon: 'home' },
+  { key: 'harita', href: '/harita', icon: 'map' },
+  { key: 'perkler', href: '/perkler', icon: 'star' },
+  { key: 'savas', href: '/savas', icon: 'flame' },
+  { key: 'siyaset', href: '/siyaset', icon: 'business' },
+  { key: 'pazar', href: '/pazar', icon: 'bag-handle' },
 ];
 
 export function activeSection(pathname: string): SectionKey | null {
@@ -18,75 +23,90 @@ export function activeSection(pathname: string): SectionKey | null {
   return hit ? hit.key : null;
 }
 
-// Soldaki menü. Yatay tutuşta başparmakla kolay erişim için solda duruyor.
-// Badge sayıları şimdilik sabit; Faz 1'de bildirim tablosundan gelecek.
+// Soldaki menü. Öğeler ekran yüksekliğine göre esner, böylece kısa ekranlarda da sığar.
+// Not: expo-router'ın <Link asChild> sarmalayıcısı Pressable stillerini düşürdüğü için
+// gezinme router.navigate ile yapılıyor.
 export function Rail({ badges = {} }: { badges?: Partial<Record<SectionKey, number>> }) {
   const pathname = usePathname();
   const current = activeSection(pathname);
   return (
     <View style={styles.rail}>
       <View style={styles.logo}>
-        <Text style={{ color: colors.gold, fontSize: 22, fontWeight: '900' }}>◆</Text>
+        <Ionicons name="shield-checkmark" size={22} color={colors.gold} />
       </View>
       {routes.map((r) => {
         const s = sections[r.key];
         const active = current === r.key;
         const badge = badges[r.key];
         return (
-          <Link key={r.key} href={r.href} asChild>
-            <Pressable
-              accessibilityRole="link"
-              accessibilityState={{ selected: active }}
-              accessibilityLabel={badge ? `${s.label}, ${badge} yeni` : s.label}
-              style={[
-                styles.item,
-                active && { ...styles.itemActive, borderColor: s.color },
-              ]}>
-              <View style={[styles.dot, { backgroundColor: s.color }]} />
-              <Text style={[styles.label, { color: active ? s.color : colors.faint }]}>{s.label}</Text>
-              {badge ? (
-                <View style={[styles.badge, { backgroundColor: s.color }]}>
-                  <Text style={styles.badgeText}>{badge}</Text>
-                </View>
-              ) : null}
-            </Pressable>
-          </Link>
+          <Pressable
+            key={r.key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={badge ? `${s.label}, ${badge} yeni` : s.label}
+            onPress={() => router.navigate(r.href)}
+            style={({ pressed }) => [
+              styles.item,
+              active ? [styles.itemActive, { borderColor: s.color }] : null,
+              pressed && !active ? styles.itemPressed : null,
+            ]}>
+            <Ionicons name={r.icon} size={22} color={active ? s.color : s.color} style={{ opacity: active ? 1 : 0.85 }} />
+            <Text numberOfLines={1} style={[styles.label, { color: active ? s.color : colors.faint }]}>
+              {s.label}
+            </Text>
+            {badge ? (
+              <View style={[styles.badge, { backgroundColor: s.color }]}>
+                <Text style={styles.badgeText}>{badge}</Text>
+              </View>
+            ) : null}
+          </Pressable>
         );
       })}
     </View>
   );
 }
 
+const ITEM_W = 72;
+
 const styles = StyleSheet.create({
-  rail: { width: 84, backgroundColor: colors.bg, paddingLeft: 8, paddingBottom: 8, gap: 4, alignItems: 'flex-end' },
-  logo: { width: 76, height: 48, alignItems: 'center', justifyContent: 'center' },
+  rail: {
+    width: ITEM_W + 12,
+    backgroundColor: colors.bg,
+    paddingLeft: 8,
+    paddingVertical: 6,
+    gap: 4,
+    alignItems: 'flex-end',
+  },
+  logo: { width: ITEM_W, height: 34, alignItems: 'center', justifyContent: 'center' },
   item: {
-    width: 68,
-    height: 56,
-    marginRight: 8,
+    width: ITEM_W,
+    flex: 1,
+    minHeight: 44,
+    maxHeight: 60,
+    marginRight: 4,
     borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
     borderWidth: 2,
     borderColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
   },
-  // Seçili öğe içerik alanıyla birleşir: aynı zemin, sağ kenarı açık.
+  itemPressed: { backgroundColor: colors.panel },
+  // Seçili öğe içerik alanına bağlanır: aynı zemin, sağ kenar açık ve içerik kenarının üstüne taşar.
   itemActive: {
-    width: 78,
+    width: ITEM_W + 6,
     marginRight: -2,
     backgroundColor: colors.stage,
-    borderRightColor: colors.stage,
+    borderRightWidth: 0,
     borderTopRightRadius: 0,
     borderBottomRightRadius: 0,
-    zIndex: 1,
+    zIndex: 2,
   },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  label: { fontSize: 11.5, fontWeight: '700', letterSpacing: 0.5 },
+  label: { fontSize: 10.5, fontWeight: '700', letterSpacing: 0.3 },
   badge: {
     position: 'absolute',
-    top: 4,
-    right: 8,
+    top: 3,
+    right: 6,
     minWidth: 18,
     height: 18,
     borderRadius: 9,

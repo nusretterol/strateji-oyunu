@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ProgressBar } from '@/components/ui';
@@ -33,11 +33,13 @@ export function TopBar({ title, subtitle, accent, wallet }: { title: string; sub
       </View>
       <View style={[styles.chip, { backgroundColor: colors.goldBg, paddingRight: 3 }]}>
         <Text style={[styles.chipText, { color: colors.gold }]}>{wallet.gold.toLocaleString('tr-TR')} altın</Text>
-        <Link href="/magaza" asChild>
-          <Pressable accessibilityRole="button" accessibilityLabel="Altın satın al" style={styles.plus}>
-            <Text style={styles.plusText}>+</Text>
-          </Pressable>
-        </Link>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Altın satın al"
+          onPress={() => router.navigate('/magaza')}
+          style={styles.plus}>
+          <Text style={styles.plusText}>+</Text>
+        </Pressable>
       </View>
     </View>
   );

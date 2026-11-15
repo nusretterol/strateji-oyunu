@@ -1,0 +1,79 @@
+import { Link } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { ProgressBar } from '@/components/ui';
+import { colors } from '@/theme';
+
+export type Wallet = { energy: number; energyMax: number; money: number; gold: number };
+
+export function formatShort(n: number) {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace('.', ',')} M`;
+  return n.toLocaleString('tr-TR');
+}
+
+// Her ekranın üst çubuğu: bölüm adı solda, enerji / para / altın sağda.
+export function TopBar({ title, subtitle, accent, wallet }: { title: string; subtitle: string; accent: string; wallet: Wallet }) {
+  return (
+    <View style={styles.bar}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.title}>{title}</Text>
+        <Text style={[styles.subtitle, { color: accent }]}>{subtitle}</Text>
+      </View>
+      <View style={{ width: 86, gap: 3 }}>
+        <View style={styles.row}>
+          <Text style={styles.small}>ENERJİ</Text>
+          <Text style={[styles.small, { color: colors.text }]}>
+            {wallet.energy}/{wallet.energyMax}
+          </Text>
+        </View>
+        <ProgressBar value={wallet.energy / wallet.energyMax} color={colors.friend} height={6} />
+      </View>
+      <View style={styles.chip}>
+        <Text style={styles.chipText}>{formatShort(wallet.money)}</Text>
+      </View>
+      <View style={[styles.chip, { backgroundColor: colors.goldBg, paddingRight: 3 }]}>
+        <Text style={[styles.chipText, { color: colors.gold }]}>{wallet.gold.toLocaleString('tr-TR')} altın</Text>
+        <Link href="/magaza" asChild>
+          <Pressable accessibilityRole="button" accessibilityLabel="Altın satın al" style={styles.plus}>
+            <Text style={styles.plusText}>+</Text>
+          </Pressable>
+        </Link>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: {
+    height: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
+  },
+  title: { color: colors.text, fontSize: 20, fontWeight: '800' },
+  subtitle: { fontSize: 11, fontWeight: '600' },
+  row: { flexDirection: 'row', justifyContent: 'space-between' },
+  small: { color: colors.muted, fontSize: 10.5, fontWeight: '600' },
+  chip: {
+    height: 34,
+    borderRadius: 17,
+    paddingHorizontal: 12,
+    backgroundColor: colors.panel,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  chipText: { color: colors.text, fontSize: 13, fontWeight: '800' },
+  plus: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.friend,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  plusText: { color: '#062118', fontSize: 18, fontWeight: '900', lineHeight: 20 },
+});

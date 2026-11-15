@@ -1,56 +1,38 @@
-# Welcome to your Expo app 👋
+# Strateji Oyunu (çalışma adı)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Yatay ekranda oynanan, çok oyunculu siyaset-ekonomi-savaş oyunu. Android → iOS → web.
 
-## Get started
+- Tasarım dokümanı: Claude Docs'taki "Strateji Oyunu – Oyun Tasarım Dokümanı"
+- Ekran tasarımları: Claude Design tuvali "Strateji Oyunu – Ana Ekranlar"
+- Ekonomi ayarları: `Ekonomi_Ayar_Tablosu.xlsx` (değerler `supabase/seed.sql` ile aynı)
 
-1. Install dependencies
+## Yapı
 
-   ```bash
-   npm install
-   ```
+| Klasör | İçerik |
+| --- | --- |
+| `src/app/` | Ekranlar (Expo Router). Her dosya bir ekran. |
+| `src/components/` | Sol menü, üst çubuk, panel, buton, ilerleme çubuğu |
+| `src/theme.ts` | Renkler ve bölüm renkleri |
+| `src/lib/supabase.ts` | Supabase istemcisi |
+| `supabase/migrations/` | Veritabanı şeması ve oyun fonksiyonları |
+| `supabase/seed.sql` | Ekonomi ayarları, enerji tablosu, başlangıç bölgeleri |
+| `supabase/tests/` | Oyun kurallarının yerel testleri |
 
-2. Start the app
+## Temel kural
 
-   ```bash
-   npx expo start
-   ```
+İstemci hiçbir tabloya doğrudan yazamaz. Çalışma, perk, ödül gibi her işlem
+`public.do_work()`, `public.start_perk()` gibi veritabanı fonksiyonlarından geçer.
+Para ve altının her hareketi `ledger` tablosuna yazılır.
 
-In the output, you'll find options to open the app in a
+## Kurulum
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+1. `npm install`
+2. `.env.example` dosyasını `.env` olarak kopyala, Supabase proje adresini ve
+   herkese açık (anon / publishable) anahtarı yaz. `service_role` anahtarı asla buraya yazılmaz.
+3. `npx expo start` ve telefonda Expo Go ile aç.
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+## Testler
 
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
-```
-
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
-
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+`supabase/tests/game_functions_test.sql` yerel bir PostgreSQL'de, Supabase'in `auth`
+şeması taklit edilerek çalıştırılır: karakter oluşturma, doğrudan yazma engeli, enerji,
+günlük ödül, perk, yetersiz bakiye, defter tutarlılığı ve başka oyuncunun verisini görememe.

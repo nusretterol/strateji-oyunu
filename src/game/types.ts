@@ -23,6 +23,7 @@ export type Player = {
   travel_arrives_at: string | null;
   role: 'player' | 'moderator' | 'admin';
   muted_until: string | null;
+  auto_work: boolean;
 };
 
 export type PerkTraining = {

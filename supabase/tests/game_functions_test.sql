@@ -549,4 +549,52 @@ select (public.away_report()->>'show')::boolean as ikinci_rapor \gset ar2_
 select public.touch_seen();
 select jsonb_typeof(public.headlines()) as manset_turu;
 reset role;
+-- 21) Premium ve otomatik çalışma
+reset role;
+select gold from private.admin_grant('Isci', 0, 200, 'test');
+update public.players set premium_until = null, auto_work = false where nickname = 'Isci';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+do $$ begin
+  perform public.set_auto_work(true);
+  raise exception 'HATA: premiumsuz otomatik çalışma açıldı';
+exception when others then
+  if sqlerrm <> 'otomatik çalışma premium özelliğidir' then raise; end if;
+end $$;
+select public.buy_premium(7) > now() + interval '6 days' as premium_alindi;
+select public.buy_premium(7) > now() + interval '13 days' as premium_uzadi;
+do $$ begin
+  perform public.buy_premium(3);
+  raise exception 'HATA: geçersiz premium süresi kabul edildi';
+exception when others then
+  if sqlerrm <> 'geçersiz süre' then raise; end if;
+end $$;
+reset role;
+-- İşçiyi bulunduğu ildeki bir fabrikaya yerleştir, enerjisini doldur
+update public.players p set factory_id = (select f.id from public.factories f where f.region_id = p.region_id
+  and exists (select 1 from public.region_resources rr where rr.region_id = f.region_id and rr.resource = f.resource and rr.reserve > 0)
+  order by f.id limit 1), travel_to = null where nickname = 'Isci';
+select private.admin_refill_energy('Isci');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.set_auto_work(true) as otomatik_acik;
+reset role;
+update public.players set seen_at = now() - interval '2 hours' where nickname = 'Isci';
+select private.run_auto_work() >= 1 as otomatik_calisti \gset
+\if :otomatik_calisti
+\else
+  \echo 'HATA: otomatik çalışma çalışmadı'
+  select 1/0;
+\endif
+select energy < 10 as enerji_harcandi from public.players where nickname = 'Isci';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select (r->>'auto_energy')::int > 0 as rapor_otomatik,
+       exists (select 1 from jsonb_array_elements(r->'earnings') e where e->>'reason' = 'auto_work') as rapor_kazanc
+  from (select public.away_report() r) x;
+reset role;
+-- Premium biterse otomatik çalışma kendiliğinden kapanır
+update public.players set premium_until = now() - interval '1 minute' where nickname = 'Isci';
+select private.run_auto_work();
+select not auto_work as premium_bitince_kapandi from public.players where nickname = 'Isci';
 \echo 'TESTLER TAMAM'

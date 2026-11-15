@@ -26,11 +26,13 @@ type Report = {
   laws: { title: string; status: 'passed' | 'rejected' | 'failed' | 'voting' }[];
   duties: Duty[];
   headlines: Headline[];
+  auto_energy?: number;
 };
 
 const HEARTBEAT_MS = 120_000;
 
 const reasonNames: Record<string, string> = {
+  auto_work: 'Otomatik çalışma',
   factory_output: 'Fabrika üretimi',
   market_sell: 'Pazar satışı',
   market_buy: 'Pazar alımı',
@@ -155,7 +157,11 @@ export function AwayReport() {
                 {report.earnings.map((e, i) => (
                   <View key={`${e.reason}-${e.item}-${i}`} style={styles.row}>
                     <Text style={styles.rowLabel} numberOfLines={1}>
-                      {e.reason.startsWith('admin:') ? t('Yönetim hediyesi') : t(reasonNames[e.reason] ?? e.reason)}
+                      {e.reason.startsWith('admin:')
+                        ? t('Yönetim hediyesi')
+                        : e.reason === 'auto_work' && report.auto_energy
+                          ? t('Otomatik çalışma ({n} enerji)', { n: report.auto_energy })
+                          : t(reasonNames[e.reason] ?? e.reason)}
                     </Text>
                     <Text style={[styles.amount, { color: e.amount < 0 ? colors.enemy : itemColor(e.item) }]}>
                       {e.amount > 0 ? '+' : ''}

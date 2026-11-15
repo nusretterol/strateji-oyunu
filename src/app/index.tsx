@@ -8,7 +8,7 @@ import { HeadlineTicker, type Headline } from '@/features/Headlines';
 import { QuestsPanel, type Quests } from '@/features/QuestsPanel';
 import { GameButton, Panel, PanelTitle, ProgressBar } from '@/components/ui';
 import { formatAmount, formatGold } from '@/game/format';
-import { errorText, useGame } from '@/game/GameProvider';
+import { errorText, isPremium, useGame } from '@/game/GameProvider';
 import { perkNames, resourceNames, resourceUnits, type ResourceKey } from '@/game/types';
 import { formatDuration, useNow } from '@/game/useNow';
 import { setLang, t, useLang } from '@/i18n';
@@ -177,6 +177,31 @@ export default function AnaUs() {
                 disabled={busy || !workplace || allEnergy < workEnergy * 2}
               />
             </View>
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityState={{ checked: !!player.auto_work, disabled: busy }}
+              accessibilityLabel={t('Otomatik çalışma')}
+              disabled={busy}
+              onPress={() =>
+                isPremium(player)
+                  ? act('set_auto_work', { p_on: !player.auto_work }, (on) => (on ? t('Otomatik çalışma açıldı') : t('Otomatik çalışma kapandı')))
+                  : router.navigate('/magaza')
+              }
+              style={styles.autoRow}>
+              <View style={[styles.switch, player.auto_work && { backgroundColor: colors.gold, alignItems: 'flex-end' }]}>
+                <View style={styles.knob} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.bold}>{t('Otomatik çalışma')}</Text>
+                <Text style={styles.small}>
+                  {isPremium(player)
+                    ? player.auto_work
+                      ? t('Açık · sen yokken enerjin 30 dakikada bir fabrikanda harcanır')
+                      : t('Kapalı · açınca sen yokken de maaş kazanırsın')
+                    : t('Premium özelliği · Mağaza ›')}
+                </Text>
+              </View>
+            </Pressable>
           </Panel>
 
           <QuestsPanel data={quests} busy={busy} act={act} now={now} />
@@ -221,6 +246,10 @@ const styles = StyleSheet.create({
   name: { color: colors.text, fontSize: 18, fontWeight: '800' },
   muted: { color: colors.muted, fontSize: 12 },
   bold: { color: colors.text, fontSize: 14, fontWeight: '700' },
+  small: { color: colors.faint, fontSize: 11 },
+  autoRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  switch: { width: 44, height: 26, borderRadius: 13, backgroundColor: colors.line, padding: 3, alignItems: 'flex-start', justifyContent: 'center' },
+  knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.text },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   stats: { flexDirection: 'row', gap: 6 },
   lang: { flex: 1, minHeight: 36, borderRadius: 10, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },

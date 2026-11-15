@@ -1,9 +1,10 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
+import { QuestsPanel, type Quests } from '@/features/QuestsPanel';
 import { GameButton, Panel, PanelTitle, ProgressBar } from '@/components/ui';
 import { formatAmount, formatGold } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
@@ -20,6 +21,34 @@ export default function AnaUs() {
   const clearToast = useCallback(() => setToast(null), []);
   const [workplace, setWorkplace] = useState<{ name: string; resource: ResourceKey; region_id: number } | null>(null);
   const factoryId = player?.factory_id ?? null;
+  const [quests, setQuests] = useState<Quests | null>(null);
+
+  const loadQuests = useCallback(async () => {
+    const { data } = await supabase.rpc('quests_overview');
+    if (data) setQuests(data as Quests);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadQuests();
+    }, [loadQuests]),
+  );
+
+  // Görev ve rehber ödülleri için ortak çağrı
+  const act = useCallback(
+    async (fn: string, args: Record<string, unknown>, ok: (d: unknown) => string) => {
+      setBusy(true);
+      const { data, error } = await supabase.rpc(fn, args);
+      setBusy(false);
+      if (error) {
+        setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
+        return;
+      }
+      setToast({ id: Date.now(), text: ok(data), tone: 'reward' });
+      await Promise.all([refresh(), loadQuests()]);
+    },
+    [refresh, loadQuests],
+  );
 
   useEffect(() => {
     if (!factoryId) {
@@ -51,20 +80,7 @@ export default function AnaUs() {
     const r = data as { wage_money: number; wage_gold: number; xp: number };
     const pay = Number(r.wage_gold) > 0 ? `+${formatGold(r.wage_gold)} altın` : `+${formatAmount(r.wage_money)} para`;
     setToast({ id: Date.now(), text: `${pay} · +${r.xp} XP`, tone: 'reward' });
-    await refresh();
-  }
-
-  async function claimDaily() {
-    setBusy(true);
-    const { data, error } = await supabase.rpc('claim_daily_reward');
-    setBusy(false);
-    if (error) {
-      setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
-      return;
-    }
-    const r = data as { day: number; gold: number };
-    setToast({ id: Date.now(), text: `Seri ${r.day}. gün · +${r.gold} altın`, tone: 'reward' });
-    await refresh();
+    await Promise.all([refresh(), loadQuests()]);
   }
 
   async function rush() {
@@ -156,11 +172,7 @@ export default function AnaUs() {
             </View>
           </Panel>
 
-          <Panel style={{ width: 230 }}>
-            <PanelTitle>Günlük ödül</PanelTitle>
-            <Text style={styles.muted}>Her gün gir, seriyi büyüt. 7. gün en büyük ödül.</Text>
-            <GameButton tone="gold" label="Ödülü al" onPress={claimDaily} disabled={busy} />
-          </Panel>
+          <QuestsPanel data={quests} busy={busy} act={act} now={now} />
         </View>
       </Screen>
       <Toast msg={toast} onDone={clearToast} />

@@ -381,6 +381,52 @@ exception when others then
 end $$;
 reset role;
 select count(*) as kalan_vekil from public.parliament_seats;
+
+-- 17) Günlük görevler ve rehber
+reset role;
+select private.admin_refill_energy('Nusret');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select q->>'key' as gorev, q->>'progress' as ilerleme, q->>'target' as hedef
+from jsonb_array_elements(public.quests_overview()->'quests') q;
+do $$ begin
+  perform public.claim_quest('work');
+  raise exception 'HATA: bitmemiş görevin ödülü alındı';
+exception when others then
+  if sqlerrm <> 'görev henüz bitmedi ya da ödül alındı' then raise; end if;
+end $$;
+select (public.hit_war((select id from public.wars where kind = 'training'), 'attacker', 50)->>'damage')::int as ek_vurus;
+select gold as altin_once from public.get_me();
+select public.claim_quest('war') as savas_odulu;
+select public.claim_quest('market') as pazar_odulu;
+select public.claim_quest('vote') as oy_odulu;
+do $$ begin
+  perform public.claim_quest('war');
+  raise exception 'HATA: görev ödülü iki kez alındı';
+exception when others then
+  if sqlerrm <> 'görev henüz bitmedi ya da ödül alındı' then raise; end if;
+end $$;
+do $$ begin
+  perform public.claim_quest_bonus();
+  raise exception 'HATA: eksik görevle bonus alındı';
+exception when others then
+  if sqlerrm <> 'önce tüm görevlerin ödülünü al' then raise; end if;
+end $$;
+select t->>'step' as adim, t->>'done' as yapildi from jsonb_array_elements(public.quests_overview()->'tutorial') t;
+select public.claim_tutorial(4::smallint) as rehber_odulu;
+do $$ begin
+  perform public.claim_tutorial(4::smallint);
+  raise exception 'HATA: rehber ödülü iki kez alındı';
+exception when others then
+  if sqlerrm <> 'ödül alındı' then raise; end if;
+end $$;
+do $$ begin
+  perform public.claim_tutorial(8::smallint);
+  raise exception 'HATA: yapılmamış rehber adımının ödülü alındı';
+exception when others then
+  if sqlerrm <> 'bu adım henüz yapılmadı' then raise; end if;
+end $$;
+reset role;
 set role authenticated;
 -- 9) Başka oyuncunun herkese açık bilgisi görünür, bakiyesi görünmez
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);

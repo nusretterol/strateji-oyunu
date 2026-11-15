@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -110,7 +110,9 @@ export default function AnaUs() {
       <Screen section="index" title={t('Ana üs')} subtitle={region ? region.name : ''}>
         <View style={styles.cols}>
           <Panel style={{ width: 210 }}>
-            <Text style={styles.name}>{player.nickname}</Text>
+            <Pressable accessibilityRole="button" accessibilityHint={t('Profilini aç')} onPress={() => router.push(`/oyuncu/${encodeURIComponent(player.nickname)}` as Href)}>
+              <Text style={styles.name}>{player.nickname} ›</Text>
+            </Pressable>
             <Text style={styles.muted}>{t('Seviye {n}', { n: player.level })}</Text>
             <ProgressBar value={player.xp / xpNeed} color={colors.xp} height={10} />
             <Text style={styles.muted}>
@@ -120,6 +122,14 @@ export default function AnaUs() {
               <Stat label={t('Güç')} value={player.strength} />
               <Stat label={t('Eğitim')} value={player.education} />
               <Stat label={t('Dayanık.')} value={player.endurance} />
+            </View>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              <Pressable accessibilityRole="button" onPress={() => router.push(`/oyuncu/${encodeURIComponent(player.nickname)}` as Href)} style={styles.chipLink}>
+                <Text style={[styles.small, { color: colors.text, fontWeight: '800' }]}>{t('Profilim')}</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={() => router.push('/siralama' as Href)} style={styles.chipLink}>
+                <Text style={[styles.small, { color: colors.gold, fontWeight: '800' }]}>🏆 {t('Sıralama')}</Text>
+              </Pressable>
             </View>
             <LangSwitch />
             <Pressable accessibilityRole="button" onPress={signOut} style={{ marginTop: 'auto', minHeight: 44, justifyContent: 'center' }}>
@@ -247,6 +257,7 @@ const styles = StyleSheet.create({
   muted: { color: colors.muted, fontSize: 12 },
   bold: { color: colors.text, fontSize: 14, fontWeight: '700' },
   small: { color: colors.faint, fontSize: 11 },
+  chipLink: { flex: 1, minHeight: 36, borderRadius: 8, backgroundColor: colors.panelAlt, alignItems: 'center', justifyContent: 'center' },
   autoRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 },
   switch: { width: 44, height: 26, borderRadius: 13, backgroundColor: colors.line, padding: 3, alignItems: 'flex-start', justifyContent: 'center' },
   knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.text },

@@ -553,6 +553,7 @@ reset role;
 reset role;
 select gold from private.admin_grant('Isci', 0, 200, 'test');
 update public.players set premium_until = null, auto_work = false where nickname = 'Isci';
+update public.game_config set value = 1 where key = 'premium_gold_enabled';
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 do $$ begin
@@ -597,4 +598,22 @@ reset role;
 update public.players set premium_until = now() - interval '1 minute' where nickname = 'Isci';
 select private.run_auto_work();
 select not auto_work as premium_bitince_kapandi from public.players where nickname = 'Isci';
+-- 22) Sıralama ve profil
+reset role;
+update public.game_config set value = 0 where key = 'premium_gold_enabled';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+do $$ begin
+  perform public.buy_premium(7);
+  raise exception 'HATA: kapalıyken altınla premium alındı';
+exception when others then
+  if sqlerrm <> 'premium mağazadan satın alınır' then raise; end if;
+end $$;
+select jsonb_array_length(public.rankings('level')->'rows') >= 2 as siralama_var,
+       (public.rankings('damage')->'me'->>'rank')::int >= 1 as benim_siram;
+select (r->'ranks'->>'level')::int >= 1 as profil_sira, (r->'power'->>'per_10')::int > 0 as guc_var,
+       (r->'power'->'weapons'->>'tanks')::int > (r->'power'->>'per_10')::int as tank_fazla
+  from (select public.player_profile('Nusret') r) x;
+select count(*) >= 10 as urunler_gorunur from public.store_products;
+reset role;
 \echo 'TESTLER TAMAM'

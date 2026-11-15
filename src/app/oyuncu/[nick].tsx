@@ -1,12 +1,14 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/Screen';
-import { Panel, PanelTitle } from '@/components/ui';
+import { GameButton, Panel, PanelTitle } from '@/components/ui';
 import { formatGold } from '@/game/format';
-import { supabase } from '@/lib/supabase';
+import { resourceColors } from '@/game/resourceColors';
+import { resourceNames, type WeaponKey } from '@/game/types';
 import { getLang, t, trName } from '@/i18n';
+import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
 type Profile = {
@@ -25,10 +27,15 @@ type Profile = {
   war_damage: number;
   factories: number;
   workplace: string | null;
+  premium: boolean;
+  ranks: { level: number; damage: number; strength: number; damage_gap: number | null };
+  power: { per_10: number; weapons: Partial<Record<WeaponKey, number>>; energy_max: number; energy_max_premium: number };
   is_me: boolean;
 };
 
-// Bir oyuncunun herkese açık profili (bakiye ve enerji gösterilmez).
+const weaponOrder: WeaponKey[] = ['tanks', 'aircraft', 'missiles'];
+
+// Oyuncu profili: güç, savaştaki hasarı, sıralamadaki yeri, siyaset ve ordu bilgisi (bakiye gösterilmez).
 export default function OyuncuProfili() {
   const { nick } = useLocalSearchParams<{ nick: string }>();
   const [p, setP] = useState<Profile | null | undefined>(undefined);
@@ -38,8 +45,10 @@ export default function OyuncuProfili() {
     supabase.rpc('player_profile', { p_nickname: nick }).then(({ data }) => setP((data as Profile | null) ?? null));
   }, [nick]);
 
+  const openRank = (k: 'level' | 'damage' | 'strength') => router.push(`/siralama?k=${k}` as Href);
+
   return (
-    <Screen section="sohbet" title={nick ?? t('Oyuncu')} subtitle={t('Oyuncu profili')}>
+    <Screen section="sohbet" title={nick ?? t('Oyuncu')} subtitle={p?.is_me ? t('Profilin') : t('Oyuncu profili')}>
       {p === undefined ? (
         <ActivityIndicator color={colors.money} />
       ) : p === null ? (
@@ -48,21 +57,81 @@ export default function OyuncuProfili() {
         </Panel>
       ) : (
         <View style={styles.cols}>
-          <Panel style={{ width: 240 }}>
-            <Text style={styles.title}>{p.nickname}</Text>
-            <Text style={styles.muted}>
-              {t('Seviye {l} · {d} tarihinden beri', { l: p.level, d: new Date(p.created_at).toLocaleDateString(getLang() === 'en' ? 'en-GB' : 'tr-TR') })}
-            </Text>
-            <View style={styles.stats}>
-              <Stat label={t('Güç')} value={p.strength} />
-              <Stat label={t('Eğitim')} value={p.education} />
-              <Stat label={t('Dayanık.')} value={p.endurance} />
+          <View style={{ width: 250, gap: 10 }}>
+            <Panel style={p.premium ? { borderWidth: 2, borderColor: colors.gold } : undefined}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Text style={styles.title} numberOfLines={1}>
+                  {p.nickname}
+                </Text>
+                {p.premium ? (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>★ {t('PREMIUM')}</Text>
+                  </View>
+                ) : null}
+              </View>
+              <Text style={styles.muted}>
+                {t('Seviye {l} · {d} tarihinden beri', { l: p.level, d: new Date(p.created_at).toLocaleDateString(getLang() === 'en' ? 'en-GB' : 'tr-TR') })}
+              </Text>
+              <View style={styles.stats}>
+                <Stat label={t('Güç')} value={p.strength} color={colors.enemy} />
+                <Stat label={t('Eğitim')} value={p.education} color={colors.xp} />
+                <Stat label={t('Dayanık.')} value={p.endurance} color={colors.friend} />
+              </View>
+            </Panel>
+
+            <Panel>
+              <PanelTitle>{t('Sıralama')}</PanelTitle>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                <RankChip label={t('Seviye')} rank={p.ranks.level} onPress={() => openRank('level')} />
+                <RankChip label={t('Hasar')} rank={p.ranks.damage} onPress={() => openRank('damage')} />
+                <RankChip label={t('Güç')} rank={p.ranks.strength} onPress={() => openRank('strength')} />
+              </View>
+              {p.is_me && p.ranks.damage_gap ? (
+                <Text style={styles.small}>{t('Bir üst sıraya çıkmak için {d} hasar daha ver.', { d: formatGold(p.ranks.damage_gap) })}</Text>
+              ) : null}
+              <Text style={styles.small}>{t('Tüm oyuncuları görmek için bir sıraya dokun.')}</Text>
+            </Panel>
+          </View>
+
+          <Panel style={{ flex: 1, gap: 8 }}>
+            <PanelTitle right={<Text style={[styles.bold, { color: colors.enemy }]}>{t('{d} toplam hasar', { d: formatGold(p.war_damage) })}</Text>}>
+              {t('Savaş gücü')}
+            </PanelTitle>
+            <PowerRow label={t('Silahsız')} value={p.power.per_10} color={colors.text} />
+            {weaponOrder.map((w) =>
+              p.power.weapons[w] !== undefined ? <PowerRow key={w} label={resourceNames[w]} value={p.power.weapons[w]!} color={resourceColors[w]} /> : null,
+            )}
+            <Text style={styles.small}>{t('Değerler 10 enerjilik bir vuruşun hasarıdır. Güç ve seviye arttıkça büyür.')}</Text>
+
+            <View style={styles.energyBox}>
+              <EnergyCol title={t('{e} enerjiyle', { e: p.power.energy_max })} value={(p.power.energy_max / 10) * p.power.per_10} sub={t('Normal')} />
+              <View style={styles.vsep} />
+              <EnergyCol
+                title={t('{e} enerjiyle', { e: p.power.energy_max_premium })}
+                value={(p.power.energy_max_premium / 10) * p.power.per_10}
+                sub={t('Premium')}
+                gold
+              />
             </View>
-            <Row label={t('Toplam savaş hasarı')} value={formatGold(p.war_damage)} color={colors.enemy} />
-            <Row label={t('Fabrika')} value={String(p.factories)} />
-            {p.workplace ? <Row label={t('İşyeri')} value={trName(p.workplace)} /> : null}
+            {p.is_me ? (
+              p.premium ? (
+                <Text style={[styles.small, { color: colors.gold }]}>{t('Premium aktif: tam enerjiyle %{x} daha fazla vuruyorsun.', { x: Math.round((p.power.energy_max_premium / p.power.energy_max - 1) * 100) })}</Text>
+              ) : (
+                <GameButton
+                  tone="gold"
+                  label={t('Premium ile %{x} daha fazla vur ›', { x: Math.round((p.power.energy_max_premium / p.power.energy_max - 1) * 100) })}
+                  onPress={() => router.navigate('/magaza')}
+                />
+              )
+            ) : null}
+            {p.is_me ? (
+              <Pressable accessibilityRole="button" onPress={() => router.navigate('/statlar')} style={styles.link}>
+                <Text style={{ color: colors.xp, fontWeight: '800' }}>{t('Gücünü artırmak için stat eğit ›')}</Text>
+              </Pressable>
+            ) : null}
           </Panel>
-          <Panel style={{ flex: 1 }}>
+
+          <Panel style={{ width: 250 }}>
             <PanelTitle>{t('Siyaset ve ordu')}</PanelTitle>
             <Row label={t('İkamet')} value={p.residence} />
             <Row label={t('Bulunduğu il')} value={p.location} />
@@ -77,7 +146,9 @@ export default function OyuncuProfili() {
               color={p.party?.color}
             />
             <Row label={t('Ordu')} value={p.army ? `${p.army.name}${p.army.is_commander ? ` · ${t('Komutan')}` : ''}` : t('Yok')} />
-            <Pressable accessibilityRole="button" onPress={() => router.back()} style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Row label={t('Fabrika')} value={String(p.factories)} />
+            {p.workplace ? <Row label={t('İşyeri')} value={trName(p.workplace)} /> : null}
+            <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.link}>
               <Text style={{ color: colors.money, fontWeight: '800' }}>‹ {t('Geri')}</Text>
             </Pressable>
           </Panel>
@@ -87,11 +158,40 @@ export default function OyuncuProfili() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+function Stat({ label, value, color }: { label: string; value: number; color: string }) {
   return (
     <View style={styles.stat}>
       <Text style={styles.small}>{label}</Text>
-      <Text style={styles.statValue}>{value}</Text>
+      <Text style={[styles.statValue, { color }]}>{value}</Text>
+    </View>
+  );
+}
+
+function RankChip({ label, rank, onPress }: { label: string; rank: number; onPress: () => void }) {
+  const top = rank <= 3;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={t('{l} sıralaması: {r}.', { l: label, r: rank })} onPress={onPress} style={[styles.rank, top && { borderColor: colors.gold }]}>
+      <Text style={styles.small}>{label}</Text>
+      <Text style={[styles.rankValue, top && { color: colors.gold }]}>#{rank}</Text>
+    </Pressable>
+  );
+}
+
+function PowerRow({ label, value, color }: { label: string; value: number; color: string }) {
+  return (
+    <View style={styles.row}>
+      <Text style={[styles.muted, { color }]}>{label}</Text>
+      <Text style={[styles.bold, { color }]}>{t('{d} hasar', { d: formatGold(value) })}</Text>
+    </View>
+  );
+}
+
+function EnergyCol({ title, value, sub, gold }: { title: string; value: number; sub: string; gold?: boolean }) {
+  return (
+    <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
+      <Text style={[styles.small, gold && { color: colors.gold }]}>{sub}</Text>
+      <Text style={[styles.big, gold && { color: colors.gold }]}>{formatGold(Math.round(value))}</Text>
+      <Text style={styles.small}>{title}</Text>
     </View>
   );
 }
@@ -109,12 +209,20 @@ function Row({ label, value, color }: { label: string; value: string; color?: st
 
 const styles = StyleSheet.create({
   cols: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  title: { color: colors.text, fontSize: 20, fontWeight: '800' },
+  title: { color: colors.text, fontSize: 20, fontWeight: '800', flexShrink: 1 },
   bold: { color: colors.text, fontSize: 14, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
   muted: { color: colors.muted, fontSize: 12 },
   small: { color: colors.muted, fontSize: 10.5, fontWeight: '600' },
+  big: { color: colors.text, fontSize: 22, fontWeight: '900' },
   stats: { flexDirection: 'row', gap: 6 },
   stat: { flex: 1, backgroundColor: colors.panelAlt, borderRadius: 10, paddingVertical: 6, alignItems: 'center' },
   statValue: { color: colors.text, fontSize: 18, fontWeight: '800' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, minHeight: 28 },
+  rank: { flex: 1, minHeight: 52, borderRadius: 10, borderWidth: 2, borderColor: colors.line, backgroundColor: colors.panelAlt, alignItems: 'center', justifyContent: 'center' },
+  rankValue: { color: colors.text, fontSize: 18, fontWeight: '900' },
+  badge: { backgroundColor: colors.goldBg, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  badgeText: { color: colors.gold, fontSize: 10, fontWeight: '900' },
+  energyBox: { flexDirection: 'row', backgroundColor: colors.panelAlt, borderRadius: 12, paddingVertical: 10 },
+  vsep: { width: 1, backgroundColor: colors.line },
+  link: { minHeight: 44, justifyContent: 'center' },
 });

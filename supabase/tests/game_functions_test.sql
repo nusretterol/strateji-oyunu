@@ -1,9 +1,7 @@
 -- Yerel test: oyun fonksiyonlarının kuralları. Supabase'de değil, yerel PostgreSQL'de çalışır.
 \set ON_ERROR_STOP on
 insert into auth.users values ('00000000-0000-0000-0000-000000000001'), ('00000000-0000-0000-0000-000000000002');
-grant select on all tables in schema public to authenticated;
 revoke insert, update, delete on all tables in schema public from anon, authenticated;
-grant select on public.player_profiles to authenticated;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
@@ -26,7 +24,7 @@ end $$;
 
 -- 3) Çalışma: enerji düşer, para ve altın gelir, deftere yazılır
 select public.do_work() as is1;
-select energy, money, gold, xp from public.players;
+select energy, money, gold, xp from public.get_me();
 select currency, amount, balance_after, reason from public.ledger order by id;
 
 -- 4) Enerji bitince çalışılamaz
@@ -36,7 +34,7 @@ do $$ declare i int; begin
 exception when others then
   if sqlerrm <> 'yetersiz enerji' then raise; end if;
 end $$;
-select energy, money, gold, level, xp from public.players;
+select energy, money, gold, level, xp from public.get_me();
 
 -- 5) Günlük ödül: bir kez alınır
 select public.claim_daily_reward();
@@ -56,7 +54,7 @@ exception when others then
   if sqlerrm <> 'zaten bir perk eğitiliyor' then raise; end if;
 end $$;
 select public.rush_perk() as rush_cost;
-select strength, gold from public.players;
+select strength, gold from public.get_me();
 
 -- 7) Defter tutarlılığı: bakiye = defter toplamı + başlangıç parası
 reset role;
@@ -77,9 +75,13 @@ exception when others then
 end $$;
 select count(*) as acik_egitim from public.perk_training;
 
--- 9) Başka oyuncunun bakiyesi görünmez
+-- 9) Başka oyuncunun herkese açık bilgisi görünür, bakiyesi görünmez
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
-select count(*) as gorunen_oyuncu from public.players;
-select count(*) as gorunen_profil from public.player_profiles;
-
+select nickname, level from public.players;
+do $$ begin
+  perform money from public.players;
+  raise exception 'HATA: başka oyuncunun parası okunabildi';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
 \echo 'TESTLER TAMAM'

@@ -11,6 +11,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { Rail } from '@/components/Rail';
 import { AwayReport } from '@/features/AwayReport';
+import { Coach } from '@/features/Coach';
 import { CreateCharacterScreen } from '@/features/CreateCharacterScreen';
 import { LoginScreen } from '@/features/LoginScreen';
 import { SetPasswordScreen } from '@/features/SetPasswordScreen';
@@ -74,6 +75,7 @@ function Gate() {
       <Rail />
       <View style={{ flex: 1 }}>
         <Slot />
+        <Coach />
         <AwayReport />
       </View>
     </View>

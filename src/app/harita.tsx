@@ -214,10 +214,17 @@ export default function Harita() {
                   </View>
                 </View>
                 <Text style={[styles.small, { color: devColor(scores[info.name]) }]}>{devLabel(scores[info.name])}</Text>
-                <Text style={styles.muted}>
-                  {info.state ? trName(info.state) : t('Devletsiz')}
-                  {info.is_capital ? ` · ${t('Başkent')}` : ''}
-                </Text>
+                <Pressable
+                  accessibilityRole="link"
+                  disabled={!regionState[info.name]}
+                  onPress={() => router.navigate({ pathname: '/devlet/[id]', params: { id: String(regionState[info.name]) } })}
+                  style={{ minHeight: 44, justifyContent: 'center' }}>
+                  <Text style={[styles.muted, regionState[info.name] ? { color: colors.gold } : null]}>
+                    {info.state ? trName(info.state) : t('Devletsiz')}
+                    {info.is_capital ? ` · ${t('Başkent')}` : ''}
+                    {regionState[info.name] ? ' ›' : ''}
+                  </Text>
+                </Pressable>
 
                 <View style={styles.grid}>
                   <Index label={t('Sağlık')} v={info.indexes.health} />

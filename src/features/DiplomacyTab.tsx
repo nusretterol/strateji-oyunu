@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -78,9 +78,11 @@ export function DiplomacyTab({ busy, now, run }: { busy: boolean; now: number; r
             <View key={x.id} style={[styles.card, { borderColor: kindColor[x.kind] }]}>
               <View style={styles.rowBetween}>
                 <View style={[styles.dot, { backgroundColor: x.other.color }]} />
-                <Text style={[styles.bold, { flex: 1 }]} numberOfLines={1}>
-                  {trName(x.other.name)}
-                </Text>
+                <Pressable accessibilityRole="link" onPress={() => router.navigate({ pathname: '/devlet/[id]', params: { id: String(x.other.id) } })} style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
+                  <Text style={styles.bold} numberOfLines={1}>
+                    {trName(x.other.name)} ›
+                  </Text>
+                </Pressable>
                 <Text style={[styles.small, { color: kindColor[x.kind], fontWeight: '800' }]}>{t(kindLabel[x.kind])}</Text>
               </View>
               <Text style={styles.small}>{t('Bitimine {t}', { t: left(x.ends_at) })}</Text>

@@ -10,6 +10,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { Rail } from '@/components/Rail';
+import { Announcements } from '@/features/Announcements';
 import { AwayReport } from '@/features/AwayReport';
 import { Coach } from '@/features/Coach';
 import { CreateCharacterScreen } from '@/features/CreateCharacterScreen';
@@ -83,6 +84,7 @@ function Gate() {
         <Slot />
         <Coach />
         <AwayReport />
+        <Announcements />
       </View>
     </View>
   );

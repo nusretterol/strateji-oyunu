@@ -74,6 +74,7 @@ const actionNames: Record<string, string> = {
   account_deleted: 'hesabını sildi (oyuncu)',
   apply_preset: 'ayar paketi uyguladı',
   season_reset: 'sezonu sıfırladı',
+  announcement: 'duyuru yayımladı',
   delete_article: 'makale sildi',
   delete_comment: 'yorum sildi',
   dismiss_content_report: 'yazı şikayetini kapattı',
@@ -184,6 +185,47 @@ export default function Yonetim() {
 
 type Run = (fn: string, args: Record<string, unknown>, ok: string) => Promise<boolean>;
 
+// Yönetici duyurusu: oyuncular açılışta görür (güncelleme notları da buradan)
+function AnnouncementForm({ busy, run }: { busy: boolean; run: Run }) {
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const [days, setDays] = useState('7');
+  return (
+    <Panel>
+      <PanelTitle>Duyuru yayımla</PanelTitle>
+      <TextInput accessibilityLabel="Duyuru başlığı" value={title} onChangeText={setTitle} placeholder="Başlık (ör. Yeni güncelleme)" placeholderTextColor={colors.faint} maxLength={80} style={styles.input} />
+      <TextInput
+        accessibilityLabel="Duyuru metni"
+        value={body}
+        onChangeText={setBody}
+        placeholder="Metin: yenilikler, etkinlik, bakım saati…"
+        placeholderTextColor={colors.faint}
+        maxLength={1500}
+        multiline
+        style={[styles.input, { minHeight: 90, textAlignVertical: 'top', paddingTop: 10 }]}
+      />
+      <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+        <Text style={styles.small}>Kaç gün görünsün (0 = süresiz):</Text>
+        <TextInput accessibilityLabel="Gün" value={days} onChangeText={setDays} keyboardType="number-pad" style={[styles.input, { width: 70 }]} />
+        <GameButton
+          tone="gold"
+          label="Yayımla"
+          onPress={() =>
+            run('admin_post_announcement', { p_title: title, p_body: body, p_days: Number(days) || null }, 'Duyuru yayımlandı').then((ok) => {
+              if (ok) {
+                setTitle('');
+                setBody('');
+              }
+            })
+          }
+          disabled={busy || title.trim().length < 2 || body.trim().length < 2}
+          style={{ flex: 1 }}
+        />
+      </View>
+    </Panel>
+  );
+}
+
 function General({ data, dmReports, contentReports, feedback, clientErrors, busy, run }: { data: Overview; dmReports: DmReport[]; contentReports: ContentReport[]; feedback: Feedback[]; clientErrors: ClientError[]; busy: boolean; run: Run }) {
   const s = data.stats;
   return (
@@ -289,6 +331,7 @@ function General({ data, dmReports, contentReports, feedback, clientErrors, busy
             </View>
           ))}
         </Panel>
+        {data.my_role === 'admin' ? <AnnouncementForm busy={busy} run={run} /> : null}
         <Panel>
           <PanelTitle>Uygulama hataları</PanelTitle>
           {clientErrors.length === 0 ? <Text style={styles.small}>Açık hata yok.</Text> : null}

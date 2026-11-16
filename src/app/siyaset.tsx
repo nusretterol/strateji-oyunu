@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -609,15 +609,19 @@ function PartyList({ parties }: { parties: Party[] }) {
     <Panel style={{ width: 260 }}>
       <PanelTitle>{t('Devletteki partiler')}</PanelTitle>
       {parties.map((p) => (
-        <View key={p.id} style={styles.voteRow}>
+        <Pressable
+          key={p.id}
+          accessibilityRole="link"
+          onPress={() => router.navigate({ pathname: '/parti/[id]', params: { id: String(p.id) } })}
+          style={styles.voteRow}>
           <View style={[styles.dot, { backgroundColor: p.color }]} />
           <Text style={[styles.muted, { flex: 1 }]} numberOfLines={1}>
             {p.name}
           </Text>
           <Text style={styles.small}>
-            {t('{m} üye · {s} sandalye', { m: p.members, s: p.seats })}
+            {t('{m} üye · {s} sandalye', { m: p.members, s: p.seats })} ›
           </Text>
-        </View>
+        </Pressable>
       ))}
     </Panel>
   );

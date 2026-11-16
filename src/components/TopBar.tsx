@@ -69,6 +69,9 @@ export function TopBar({ title, subtitle, accent, wallet }: { title: string; sub
           <Ionicons name="shield-half" size={20} color={colors.enemy} />
         </Pressable>
       ) : null}
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Ara')} onPress={() => router.navigate('/ara')} style={styles.iconBtn}>
+        <Ionicons name="search" size={20} color={colors.muted} />
+      </Pressable>
       <NotificationBell />
       <ChatButton />
       <View style={styles.chip}>

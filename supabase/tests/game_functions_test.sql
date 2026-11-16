@@ -1189,4 +1189,44 @@ select (public.hit_war((select (w->>'id')::bigint from jsonb_array_elements(publ
 select jsonb_array_length(public.achievements_overview('Isci')) = 1 as beta_rozeti;
 reset role;
 select count(*) = 0 as sifirdan_sonra_borc_yok from public.players where money < 0 or gold < 0;
+-- 32) Duyurular, rehber adımları, arama, devlet/parti profili, küfür filtresi
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.admin_post_announcement('Beta başladı', 'Hoş geldiniz! Hataları Ayarlar ekranından bildirin.', 7) as duyuru \gset
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select jsonb_array_length(public.unseen_announcements()) = 1 as duyuru_gorundu;
+select public.mark_announcements_seen(:duyuru);
+select jsonb_array_length(public.unseen_announcements()) = 0 as duyuru_okundu;
+select jsonb_array_length(public.announcements_list()) = 1 as duyuru_gecmisi;
+do $$ begin
+  perform public.admin_post_announcement('x', 'y', null);
+  raise exception 'HATA: oyuncu duyuru yayımladı';
+exception when others then
+  if sqlerrm like 'HATA%' then raise; end if;
+end $$;
+select (select count(*) from jsonb_array_elements(public.quests_overview()->'tutorial')) = 10 as rehber_on_adim;
+select jsonb_array_length(public.search_all('nus')->'players') = 1 as oyuncu_arama;
+select jsonb_array_length(public.search_all('türk')->'states') = 1 as devlet_arama;
+select jsonb_array_length(public.search_all('%')->'players') = 0 as joker_kacisi;
+select (public.state_profile((select (s->>'id')::bigint from jsonb_array_elements(public.search_all('türk')->'states') s limit 1))->>'citizens')::int >= 1 as devlet_profili;
+select public.state_profile(-1) is null as olmayan_devlet;
+select public.send_message('world', 'selam amk ne haber') > 0 as mesaj_gitti;
+reset role;
+select body = 'selam a** ne haber' as kufur_yildizlandi from public.chat_messages order by id desc limit 1 \gset ky_
+\if :ky_kufur_yildizlandi
+\else
+  \echo 'HATA: küfür yıldızlanmadı'
+  select 1/0;
+\endif
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.username_available('Siktirci') = false as yasakli_ad_uygun_degil;
+select public.username_available('Kemal_34') as normal_ad_uygun;
+do $$ begin
+  perform public.create_party('Orospu Partisi', '#ff0000', null);
+  raise exception 'HATA: yasaklı parti adı kabul edildi';
+exception when others then
+  if sqlerrm not in ('bu ad uygun değil') and sqlerrm not like '%parti%' and sqlerrm not like '%altın%' then raise; end if;
+end $$;
+reset role;
 \echo 'TESTLER TAMAM'

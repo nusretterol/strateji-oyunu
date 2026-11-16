@@ -6,6 +6,7 @@ import { Alert, Linking, Platform, Pressable, Share, StyleSheet, Text, TextInput
 import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { GameButton, Loading, Panel, PanelTitle } from '@/components/ui';
+import type { Announcement } from '@/features/Announcements';
 import { LangSwitch } from '@/features/LangSwitch';
 import { Field } from '@/features/LoginScreen';
 import { passwordProblem } from '@/features/SetPasswordScreen';
@@ -65,6 +66,7 @@ export default function Ayarlar() {
   const [fbKind, setFbKind] = useState<'bug' | 'idea' | 'other'>('bug');
   const [fbText, setFbText] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [news, setNews] = useState<Announcement[]>([]);
 
   const load = useCallback(async () => {
     const { data: d, error } = await supabase.rpc('settings_overview');
@@ -78,6 +80,7 @@ export default function Ayarlar() {
   );
   useEffect(() => {
     supabase.auth.getUser().then(({ data: u }) => setEmail(u.user?.email ?? null));
+    supabase.rpc('announcements_list').then(({ data: d }) => setNews((d as Announcement[] | null) ?? []));
   }, []);
 
   async function changePassword() {
@@ -202,6 +205,18 @@ export default function Ayarlar() {
                 })}
                 <Text style={styles.small}>{t('Ödül bildirimleri her zaman gelir.')}</Text>
               </Panel>
+
+              {news.length ? (
+                <Panel>
+                  <PanelTitle>{t('Duyurular')}</PanelTitle>
+                  {news.slice(0, 5).map((a) => (
+                    <View key={a.id} style={{ gap: 2 }}>
+                      <Text style={styles.bold}>{a.title}</Text>
+                      <Text style={styles.muted}>{a.body}</Text>
+                    </View>
+                  ))}
+                </Panel>
+              ) : null}
 
               <Panel>
                 <PanelTitle>{t('Yasal')}</PanelTitle>

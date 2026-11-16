@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { GameButton, Panel, PanelTitle } from '@/components/ui';
@@ -30,6 +30,24 @@ type Report = {
 };
 
 const HEARTBEAT_MS = 120_000;
+
+// "Sen yokken" penceresi açıkken diğer açılış pencereleri (duyurular) bekler
+let awayVisible = false;
+const awayListeners = new Set<() => void>();
+function setAwayVisible(v: boolean) {
+  if (awayVisible === v) return;
+  awayVisible = v;
+  awayListeners.forEach((l) => l());
+}
+export function useAwayVisible() {
+  return useSyncExternalStore(
+    (l) => {
+      awayListeners.add(l);
+      return () => awayListeners.delete(l);
+    },
+    () => awayVisible,
+  );
+}
 
 const reasonNames: Record<string, string> = {
   auto_work: 'Otomatik çalışma',
@@ -126,6 +144,10 @@ export function AwayReport() {
       sub.remove();
     };
   }, [playerId, ask]);
+
+  useEffect(() => {
+    setAwayVisible(!!report);
+  }, [report]);
 
   if (!report) return null;
   const close = () => setReport(null);

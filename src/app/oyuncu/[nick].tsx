@@ -205,11 +205,13 @@ export default function OyuncuProfili() {
               label={t('Devlet')}
               value={p.state ? `${trName(p.state.name)}${p.state.is_president ? ` · ${t('Başkan')}` : ''}` : t('Devletsiz')}
               color={p.state?.color}
+              onPress={p.state ? () => openNamed('states', p.state!.name, '/devlet/[id]') : undefined}
             />
             <Row
               label={t('Parti')}
               value={p.party ? `${p.party.name}${p.party.is_leader ? ` · ${t('Genel başkan')}` : ''}${p.deputy ? ` · ${t('Milletvekili')}` : ''}` : t('Partisiz')}
               color={p.party?.color}
+              onPress={p.party ? () => openNamed('parties', p.party!.name, '/parti/[id]') : undefined}
             />
             <Row label={t('Ordu')} value={p.army ? `${p.army.name}${p.army.is_commander ? ` · ${t('Komutan')}` : ''}` : t('Yok')} />
             <Row label={t('Fabrika')} value={String(p.factories)} />
@@ -267,14 +269,29 @@ function EnergyCol({ title, value, sub, gold }: { title: string; value: number; 
   );
 }
 
-function Row({ label, value, color }: { label: string; value: string; color?: string }) {
-  return (
-    <View style={styles.row}>
+// Profilde yalnız ad var: kimliği adından bulup ilgili sayfaya gider
+async function openNamed(table: 'states' | 'parties', name: string, pathname: '/devlet/[id]' | '/parti/[id]') {
+  const { data } = await supabase.from(table).select('id').eq('name', name).maybeSingle();
+  const id = (data as { id: number } | null)?.id;
+  if (id) router.navigate({ pathname, params: { id: String(id) } });
+}
+
+function Row({ label, value, color, onPress }: { label: string; value: string; color?: string; onPress?: () => void }) {
+  const body = (
+    <>
       <Text style={styles.muted}>{label}</Text>
       <Text style={[styles.bold, color ? { color } : null]} numberOfLines={1}>
         {value}
+        {onPress ? ' ›' : ''}
       </Text>
-    </View>
+    </>
+  );
+  return onPress ? (
+    <Pressable accessibilityRole="link" onPress={onPress} style={[styles.row, { minHeight: 44 }]}>
+      {body}
+    </Pressable>
+  ) : (
+    <View style={styles.row}>{body}</View>
   );
 }
 

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "860300979104",
+    "project_id": "strateji-oyunu-41a2b",
+    "storage_bucket": "strateji-oyunu-41a2b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:860300979104:android:969fbef8c8111be45252c5",
+        "android_client_info": {
+          "package_name": "com.nusretterol.stratejioyunu"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCP2Jqy0VPrEQ4RNcZK4nRd-MisiiXc2bM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

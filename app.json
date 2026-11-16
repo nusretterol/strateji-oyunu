@@ -20,7 +20,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.nusretterol.stratejioyunu"
+      "package": "com.nusretterol.stratejioyunu",
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "output": "static",

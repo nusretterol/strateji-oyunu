@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/Screen';
 import { GameButton, Panel, PanelTitle } from '@/components/ui';
 import { formatGold } from '@/game/format';
+import { errorText } from '@/game/GameProvider';
 import { resourceColors } from '@/game/resourceColors';
 import { resourceNames, type WeaponKey } from '@/game/types';
 import { getLang, t, trName } from '@/i18n';
@@ -47,6 +48,26 @@ export default function OyuncuProfili() {
     supabase.rpc('achievements_overview', { p_nickname: nick }).then(({ data }) => setBadges((data as typeof badges) ?? []));
   }, [nick]);
 
+  const [blocked, setBlocked] = useState(false);
+  useEffect(() => {
+    if (nick) supabase.rpc('is_blocked', { p_nickname: nick }).then(({ data }) => setBlocked(data === true));
+  }, [nick]);
+
+  function toggleBlock() {
+    if (!p) return;
+    const block = !blocked;
+    const go = async () => {
+      const { error } = await supabase.rpc('block_player', { p_nickname: p.nickname, p_block: block });
+      if (error) Alert.alert(t('Olmadı'), errorText(error));
+      else setBlocked(block);
+    };
+    if (!block) return void go();
+    Alert.alert(t('{n} engellensin mi?', { n: p.nickname }), t('Sana özel mesaj gönderemez. İstediğin zaman engeli kaldırabilirsin.'), [
+      { text: t('Vazgeç'), style: 'cancel' },
+      { text: t('Engelle'), style: 'destructive', onPress: go },
+    ]);
+  }
+
   const openRank = (k: 'level' | 'damage' | 'strength') => router.push(`/siralama?k=${k}` as Href);
 
   return (
@@ -80,6 +101,20 @@ export default function OyuncuProfili() {
                 <Stat label={t('Dayanık.')} value={p.endurance} color={colors.friend} />
               </View>
             </Panel>
+
+            {!p.is_me ? (
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                <GameButton
+                  label={blocked ? t('Engellendi') : t('Mesaj gönder')}
+                  disabled={blocked}
+                  onPress={() => router.navigate({ pathname: '/sohbet', params: { dm: p.nickname } })}
+                  style={{ flex: 1 }}
+                />
+                <Pressable accessibilityRole="button" onPress={toggleBlock} style={styles.blockBtn}>
+                  <Text style={{ color: blocked ? colors.friend : colors.enemy, fontWeight: '800', fontSize: 12 }}>{blocked ? t('Engeli kaldır') : t('Engelle')}</Text>
+                </Pressable>
+              </View>
+            ) : null}
 
             <Panel>
               <PanelTitle right={<Text style={styles.small}>{badges.length}</Text>}>{t('Rozetler')}</PanelTitle>
@@ -252,6 +287,7 @@ const styles = StyleSheet.create({
   energyBox: { flexDirection: 'row', backgroundColor: colors.panelAlt, borderRadius: 12, paddingVertical: 10 },
   vsep: { width: 1, backgroundColor: colors.line },
   link: { minHeight: 44, justifyContent: 'center' },
+  blockBtn: { minHeight: 44, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.panelAlt, justifyContent: 'center' },
   linkChip: { flex: 1, minHeight: 40, borderRadius: 10, backgroundColor: colors.panelAlt, alignItems: 'center', justifyContent: 'center' },
   badgeIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.panelAlt, alignItems: 'center', justifyContent: 'center' },
 });

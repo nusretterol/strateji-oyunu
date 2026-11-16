@@ -691,4 +691,70 @@ select (public.my_notifications()->>'unread')::int >= 0 as okunmamis;
 select public.mark_notifications_read();
 select public.unread_notifications() = 0 as hepsi_okundu;
 reset role;
+-- 25) Özel mesajlar, engelleme, para paketleri
+select (select money from public.store_products where sku = 'money_16m') = 16000000 as paket_iki_kat;
+update public.game_config set value = 0 where key = 'chat_cooldown_sec';
+update public.players set muted_until = null, banned_until = null where nickname in ('Nusret', 'Isci');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.send_dm('isci', '  Merhaba   ittifak?  ') > 0 as dm_gitti;
+do $$ begin
+  perform public.send_dm('Nusret', 'kendime');
+  raise exception 'HATA: kendine mesaj gitti';
+exception when others then
+  if sqlerrm <> 'kendine mesaj gönderemezsin' then raise; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.dm_unread() = 1 as bir_okunmamis \gset dm_
+\if :dm_bir_okunmamis
+\else
+  \echo 'HATA: alıcı okunmamış mesajı görmüyor'
+  select 1/0;
+\endif
+select (public.dm_conversations()->0->>'unread')::int = 1 as listede_okunmamis;
+select public.dm_history('Nusret')->'items'->0->>'body' = 'Merhaba ittifak?' as govde_temiz \gset dg_
+\if :dg_govde_temiz
+\else
+  \echo 'HATA: mesaj gövdesi yanlış'
+  select 1/0;
+\endif
+select public.dm_unread() = 0 as okundu;
+select count(*) = 1 as kendi_mesajlarini_gorur from public.dm_messages;
+select public.block_player('Nusret', true);
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+do $$ begin
+  perform public.send_dm('Isci', 'engelli miyim');
+  raise exception 'HATA: engelleyen oyuncuya mesaj gitti';
+exception when others then
+  if sqlerrm <> 'bu oyuncu mesajlarını kabul etmiyor' then raise; end if;
+end $$;
+select (public.dm_history('Isci')->>'blocked_me')::boolean as engel_gorunur;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.is_blocked('nusret') as engelli;
+select public.block_player('Nusret', false) = false as engel_kalkti;
+select public.send_dm('Nusret', 'tamam') > 0 as cevap_gitti;
+-- Başkasının yazışmasını göremez
+reset role;
+insert into public.dm_messages (sender_id, receiver_id, body)
+  select '00000000-0000-0000-0000-000000000001', id, 'gizli' from public.players
+  where id not in ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002') limit 1;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select count(*) = 0 as gizli_gorunmez from public.dm_messages where body = 'gizli' \gset gz_
+\if :gz_gizli_gorunmez
+\else
+  \echo 'HATA: başkasının özel mesajı görünüyor'
+  select 1/0;
+\endif
+do $$ begin
+  insert into public.dm_messages (sender_id, receiver_id, body) values ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000001', 'x');
+  raise exception 'HATA: doğrudan yazılabildi';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+update public.game_config set value = 0 where key = 'dm_new_per_day';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.send_dm('Nusret', 'eski yazışmaya sınır yok') > 0 as eski_yazisma_serbest;
+reset role;
 \echo 'TESTLER TAMAM'

@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { NotificationBell } from '@/features/Notifications';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -69,9 +70,7 @@ export function TopBar({ title, subtitle, accent, wallet }: { title: string; sub
         </Pressable>
       ) : null}
       <NotificationBell />
-      <Pressable accessibilityRole="button" accessibilityLabel={t('Sohbet')} onPress={() => router.navigate('/sohbet')} style={styles.iconBtn}>
-        <Ionicons name="chatbubbles" size={20} color={colors.money} />
-      </Pressable>
+      <ChatButton />
       <View style={styles.chip}>
         <Text style={styles.chipText}>{formatAmount(wallet.money)}</Text>
       </View>
@@ -89,7 +88,38 @@ export function TopBar({ title, subtitle, accent, wallet }: { title: string; sub
   );
 }
 
+// Sohbet düğmesi: okunmamış özel mesaj sayısı rozetle görünür
+function ChatButton() {
+  const pathname = usePathname();
+  const [unread, setUnread] = useState(0);
+  const poll = useCallback(async () => {
+    const { data } = await supabase.rpc('dm_unread');
+    if (typeof data === 'number') setUnread(data);
+  }, []);
+  useEffect(() => {
+    poll();
+    const id = setInterval(poll, 30_000);
+    return () => clearInterval(id);
+  }, [poll, pathname]);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={unread ? t('Sohbet, {n} okunmamış özel mesaj', { n: unread }) : t('Sohbet')}
+      onPress={() => router.navigate('/sohbet')}
+      style={styles.iconBtn}>
+      <Ionicons name="chatbubbles" size={20} color={colors.money} />
+      {unread > 0 ? (
+        <View style={styles.dmBadge}>
+          <Text style={styles.dmBadgeText}>{unread > 99 ? '99+' : unread}</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  dmBadge: { position: 'absolute', top: 2, right: 0, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: colors.friend, alignItems: 'center', justifyContent: 'center' },
+  dmBadgeText: { color: '#06202F', fontSize: 10.5, fontWeight: '900' },
   bar: {
     height: 52,
     flexDirection: 'row',

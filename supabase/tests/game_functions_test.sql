@@ -1524,4 +1524,107 @@ update public.states set leader_id = null where name = 'Türkiye';
 select not exists (select 1 from public.state_offices) and not exists (select 1 from public.regions where governor_id is not null) as gorevler_dustu;
 select count(*) >= 2 as gorev_bildirimi from public.notifications where kind = 'office_removed';
 update public.states set leader_id = '00000000-0000-0000-0000-000000000002' where name = 'Türkiye';
+-- 37) İl bütçesi ve yeni kanunlar
+reset role;
+select id as tr_state from public.states where name = 'Türkiye' \gset
+select id as bursa from public.regions where name = 'Bursa' \gset
+select id as nusret_id from public.players where nickname = 'Nusret' \gset
+update public.laws set status = 'rejected' where status = 'voting';
+select private.change_balance(:'okur2', 'gold', 5000, 'test');
+select private.change_item(:'okur2', 'ore', 20000, 'test');
+select private.change_item(:'okur2', 'oil', 100, 'test');
+-- İle bağış; Bursa'daki bina il bütçesinden ödenir (devlet bütçesinde cevher yok)
+update public.state_budget set amount = 0 where state_id = :tr_state and item in ('ore', 'gold');
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'okur2', false);
+select public.donate_to_region(:bursa, 'gold', 3000) = 3000 as il_altin_bagis;
+select public.donate_to_region(:bursa, 'ore', 15000) = 15000 as il_maden_bagis;
+reset role;
+select public.region_info(:bursa) is null as _x \gset
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+set role authenticated;
+select (public.region_info(:bursa)->'budget'->>'ore')::numeric = 15000 as il_butcesi_gorunur;
+select public.propose_law('build', jsonb_build_object('region_id', :bursa, 'index', 'education')) as il_bina \gset
+reset role;
+update public.laws set yes = 1000 where id = :il_bina;
+select private.settle_law(:il_bina);
+select status, note from public.laws where id = :il_bina;
+select status = 'passed' as il_butcesinden_bina from public.laws where id = :il_bina;
+select (select amount from public.region_budget where region_id = :bursa and item = 'ore') < 15000 as il_butcesi_harcandi;
+-- Devlet adı, başkent, meclis büyüklüğü, erken seçim
+create or replace function pg_temp.pass(p_kind text, p_params jsonb) returns text language plpgsql as $f$
+declare v_id bigint;
+begin
+  perform set_config('role', 'authenticated', true);
+  v_id := public.propose_law(p_kind, p_params);
+  perform set_config('role', 'postgres', true);
+  update public.laws set yes = 1000 where id = v_id and status = 'voting';
+  perform private.settle_law(v_id);
+  return (select status || coalesce(' ' || note, '') from public.laws where id = v_id);
+end $f$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select pg_temp.pass('rename', '{"name": "Anadolu Devleti"}') = 'passed' as ad_kanunu;
+select exists (select 1 from public.states where name = 'Anadolu Devleti') as ad_degisti;
+select pg_temp.pass('rename', '{"name": "Türkiye"}') = 'passed' as ad_geri;
+select pg_temp.pass('capital', jsonb_build_object('region_id', :bursa)) = 'passed' as baskent_kanunu;
+select capital_region_id = :bursa as baskent_tasindi from public.states where id = :tr_state;
+set role authenticated;
+do $$ begin
+  perform public.propose_law('capital', jsonb_build_object('region_id', (select id from public.regions where name = 'İstanbul')));
+  raise exception 'HATA: başkent 5 gün dolmadan yine taşındı';
+exception when others then
+  if sqlerrm <> 'başkent 5 günde bir taşınabilir' then raise; end if;
+end $$;
+reset role;
+select pg_temp.pass('parliament_size', '{"seats": 60}') = 'passed' as meclis_kanunu;
+select (public.politics_overview()->>'seats_total')::int = 60 as meclis_60 from (select set_config('role', 'authenticated', true)) x;
+reset role;
+delete from public.elections where state_id = :tr_state and kind = 'parliament' and finished_at is null;
+select pg_temp.pass('early_election', '{}') = 'passed' as erken_secim;
+select exists (select 1 from public.elections where state_id = :tr_state and kind = 'parliament' and finished_at is null) as secim_acildi;
+-- Pazar satış vergisi %10: satıcı vergiyi öder, devlet bütçesine geçer
+select pg_temp.pass('market_tax', '{"pct": 10}') = 'passed' as pazar_vergisi_kanunu;
+select coalesce((select amount from public.state_budget where state_id = :tr_state and item = 'money'), 0) as butce_once \gset
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'okur2', false);
+select public.place_offer('sell', 'oil', 10, 100) as petrol_teklif \gset
+select set_config('request.jwt.claim.sub', :'okur1', false);
+reset role;
+select private.change_balance(:'okur1', 'money', 5000, 'test');
+set role authenticated;
+select public.take_offer(:petrol_teklif, 10) is not null as petrol_alindi;
+reset role;
+select (select amount from public.state_budget where state_id = :tr_state and item = 'money') - :butce_once = 100 as pazar_vergisi_butcede;
+select count(*) = 1 as vergi_defterde from public.ledger where player_id = :'okur2' and reason = 'market_tax' and amount = -100;
+-- Sınır ve seyahat ücreti (Nusret Türkiye vatandaşı değil)
+update public.players set home_region_id = (select id from public.regions where name = 'Doğu Makedonya') where id = :'nusret_id';
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select pg_temp.pass('travel_fee', '{"fee": 500}') = 'passed' as seyahat_ucreti_kanunu;
+select (b).fee = 500 and not (b).blocked as ucret_var from (select private.border_check(:'nusret_id', :bursa) b) x;
+select pg_temp.pass('borders', '{"open": false}') = 'passed' as sinir_kanunu;
+select (private.border_check(:'nusret_id', :bursa)).blocked as sinir_kapali;
+select not (private.border_check(:'okur1', :bursa)).blocked as vatandas_girer;
+select pg_temp.pass('borders', '{"open": true}') = 'passed' as sinir_acildi;
+-- Bağımsızlık: başkente verilemez; başka ile verilince devletsiz olur
+set role authenticated;
+do $$ begin
+  perform public.propose_law('independence', jsonb_build_object('region_id', (select id from public.regions where name = 'Bursa')));
+  raise exception 'HATA: başkente bağımsızlık önerildi';
+exception when others then
+  if sqlerrm <> 'başkente bağımsızlık verilemez' then raise; end if;
+end $$;
+reset role;
+select pg_temp.pass('independence', jsonb_build_object('region_id', (select id from public.regions where name = 'Bilecik'))) = 'passed' as bagimsizlik_kanunu;
+select state_id is null as bilecik_bagimsiz from public.regions where name = 'Bilecik';
+-- Ekonomi bakanı pazar vergisini, dışişleri bakanı sınırı oylamasız geçirir
+set role authenticated;
+select public.appoint_minister('economy', 'Okur1');
+select public.appoint_minister('foreign', 'Okur3');
+select set_config('request.jwt.claim.sub', :'okur1', false);
+select public.propose_law('market_tax', '{"pct": 5}') as bk1 \gset
+select set_config('request.jwt.claim.sub', (select id::text from public.players where nickname = 'Okur3'), false);
+select public.propose_law('borders', '{"open": false}') as bk2 \gset
+reset role;
+select (select status from public.laws where id = :bk1) = 'passed' and (select status from public.laws where id = :bk2) = 'passed' as bakan_yeni_yetkiler;
+update public.states set borders_open = true, market_tax_pct = 0, travel_fee = 0 where id = :tr_state;
 \echo 'TESTLER TAMAM'

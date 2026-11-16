@@ -6,6 +6,7 @@ import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { GameButton, Panel, ProgressBar } from '@/components/ui';
 import { MapView } from '@/features/MapView';
+import { RegionDonate } from '@/features/RegionDonate';
 import { devColor, devLabel, devLevels } from '@/game/devScore';
 import { formatAmount } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
@@ -297,6 +298,8 @@ export default function Harita() {
                   {t('Komşular:')} {info.neighbors.join(', ')}
                 </Text>
 
+                <RegionDonate regionId={info.id} governor={info.governor} budget={info.budget} busy={busy} run={run} />
+
                 {info.war_id ? (
                   <GameButton
                     tone="enemy"
@@ -345,11 +348,16 @@ export default function Harita() {
                       <Text style={styles.muted}>{formatAmount(info.travel.km)} km</Text>
                       <Text style={styles.muted}>{humanDuration(info.travel.seconds)}</Text>
                     </View>
+                    {info.travel.blocked ? (
+                      <Text style={[styles.small, { color: colors.enemy }]}>{t('Bu devletin sınırları kapalı; yalnız vatandaşları girebilir.')}</Text>
+                    ) : info.travel.fee ? (
+                      <Text style={styles.small}>{t('Seyahat ücreti dahil: {f} para (devlet bütçesine)', { f: formatAmount(info.travel.fee) })}</Text>
+                    ) : null}
                     <GameButton
                       tone="friend"
                       label={t('Git · {m} para', { m: formatAmount(info.travel.money) })}
                       onPress={() => run('travel', { p_region: info.id }, () => t('{r} yolundasın', { r: info.name }))}
-                      disabled={busy || traveling || player.money < info.travel.money}
+                      disabled={busy || traveling || !!info.travel.blocked || player.money < info.travel.money}
                     />
                   </>
                 )}

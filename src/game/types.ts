@@ -105,7 +105,9 @@ export type RegionInfo = {
   present: number;
   residents: number;
   neighbors: string[];
-  travel: { km: number; seconds: number; money: number };
+  travel: { km: number; seconds: number; money: number; fee?: number; blocked?: boolean };
+  governor?: string | null;
+  budget?: Record<string, number>;
   state_id: number | null;
   dev_score: number;
   war_id: number | null;

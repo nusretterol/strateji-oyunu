@@ -30,7 +30,22 @@ type Law = {
   proposer: string | null;
   my_vote: boolean | null;
 };
-type LawKind = 'war' | 'tax' | 'build' | 'develop' | 'transfer' | 'impeach' | 'gov_form';
+type LawKind =
+  | 'war'
+  | 'tax'
+  | 'build'
+  | 'develop'
+  | 'transfer'
+  | 'impeach'
+  | 'gov_form'
+  | 'rename'
+  | 'capital'
+  | 'early_election'
+  | 'parliament_size'
+  | 'market_tax'
+  | 'borders'
+  | 'travel_fee'
+  | 'independence';
 type GovForm = 'presidential' | 'parliamentary' | 'dictatorship';
 type MyRegion = {
   id: number;
@@ -67,6 +82,12 @@ type Politics = {
     regions: number;
     citizens: number;
     budget: Record<string, number>;
+    market_tax_pct: number;
+    borders_open: boolean;
+    travel_fee: number;
+    parliament_seats: number;
+    capital_id: number | null;
+    capital_move_at: string | null;
   } | null;
   can_legislate: boolean;
   seats_total: number;
@@ -97,6 +118,14 @@ const lawKinds: { key: LawKind; label: string }[] = [
   { key: 'transfer', label: 'Bütçe aktarımı' },
   { key: 'impeach', label: 'Gensoru (başkanı görevden al)' },
   { key: 'gov_form', label: 'Yönetim biçimi' },
+  { key: 'market_tax', label: 'Pazar satış vergisi' },
+  { key: 'borders', label: 'Sınırlar (aç/kapa)' },
+  { key: 'travel_fee', label: 'Seyahat ücreti' },
+  { key: 'capital', label: 'Başkenti taşı' },
+  { key: 'rename', label: 'Devletin adını değiştir' },
+  { key: 'parliament_size', label: 'Meclis büyüklüğü' },
+  { key: 'early_election', label: 'Erken meclis seçimi' },
+  { key: 'independence', label: 'Bir ile bağımsızlık ver' },
 ];
 const govForms: { key: GovForm; label: string; desc: string }[] = [
   { key: 'presidential', label: 'Başkanlık sistemi', desc: 'Başkan seçimle gelir; meclis kanun yapar ve gensoruyla başkanı düşürebilir.' },
@@ -221,6 +250,13 @@ function StateTab({ data, powers, busy, now, run }: { data: Politics; powers: st
           <Text style={styles.small}>
             {t('Başkent {c} · {r} il · {n} vatandaş · Vergi %{x}', { c: st.capital ?? '—', r: st.regions, n: st.citizens, x: st.tax_pct })}
           </Text>
+          <Text style={styles.small}>
+            {t('Pazar vergisi %{m} · Sınırlar {b} · Seyahat ücreti {f}', {
+              m: st.market_tax_pct,
+              b: st.borders_open ? t('açık') : t('kapalı'),
+              f: formatGold(st.travel_fee),
+            })}
+          </Text>
           <Pressable accessibilityRole="link" onPress={() => router.navigate({ pathname: '/devlet/[id]', params: { id: String(st.id) } })} style={{ minHeight: 44, justifyContent: 'center' }}>
             <Text style={{ color: colors.gold, fontWeight: '800', fontSize: 12 }}>{t('Devlet sayfası ›')}</Text>
           </Pressable>
@@ -339,6 +375,11 @@ function ProposeLaw({ data, powers, busy, run }: { data: Politics; powers: strin
   const [item, setItem] = useState('gold');
   const [amount, setAmount] = useState(10);
   const [form, setForm] = useState<GovForm>('parliamentary');
+  const [newName, setNewName] = useState('');
+  const [mtax, setMtax] = useState(data.state?.market_tax_pct ?? 0);
+  const [open, setOpen] = useState(!(data.state?.borders_open ?? true));
+  const [fee, setFee] = useState(data.state?.travel_fee ?? 0);
+  const [seats, setSeats] = useState(data.state?.parliament_seats ?? 15);
 
   const regionList = kind === 'war' ? data.war_targets.map((w) => ({ id: w.id, name: `${w.name} · ${w.state ? trName(w.state) : t('devletsiz')}`, score: 0 })) : data.my_regions.map((r) => ({ id: r.id, name: r.name, score: r.dev_score }));
   const sel = data.my_regions.find((r) => r.id === region);
@@ -360,11 +401,23 @@ function ProposeLaw({ data, powers, busy, run }: { data: Politics; powers: strin
             ? { region_id: region, index }
             : kind === 'develop'
               ? { region_id: region, resource }
-              : kind === 'impeach'
+              : kind === 'impeach' || kind === 'early_election'
                 ? {}
                 : kind === 'gov_form'
                   ? { form }
-                  : { nickname, item, amount };
+                  : kind === 'rename'
+                    ? { name: newName.trim() }
+                    : kind === 'capital' || kind === 'independence'
+                      ? { region_id: region }
+                      : kind === 'parliament_size'
+                        ? { seats }
+                        : kind === 'market_tax'
+                          ? { pct: mtax }
+                          : kind === 'borders'
+                            ? { open }
+                            : kind === 'travel_fee'
+                              ? { fee }
+                              : { nickname, item, amount };
     run('propose_law', { p_kind: kind, p_params: params }, () => (powers ? t('Görev yetkinle kanun hemen sonuçlandı') : t('Kanun önerildi, oylamada')));
   }
 
@@ -452,6 +505,78 @@ function ProposeLaw({ data, powers, busy, run }: { data: Politics; powers: strin
         </>
       ) : null}
 
+      {kind === 'capital' || kind === 'independence' ? (
+        <SelectField
+          label={t('İl')}
+          value={region}
+          placeholder={t('İl seç')}
+          searchable
+          options={data.my_regions
+            .filter((r) => r.id !== data.state?.capital_id)
+            .map((r) => ({ key: r.id, label: r.name, sub: t('Puan {s}', { s: r.dev_score }), color: devColor(r.dev_score) }))}
+          onChange={setRegion}
+        />
+      ) : null}
+      {kind === 'capital' ? (
+        <Text style={styles.small}>
+          {t('Başkent 5 günde bir taşınabilir.')}
+          {data.state?.capital_move_at && new Date(data.state.capital_move_at).getTime() > Date.now()
+            ? ` ${t('Sonraki taşıma: {d}', { d: new Date(data.state.capital_move_at).toLocaleDateString() })}`
+            : ''}
+        </Text>
+      ) : null}
+      {kind === 'independence' ? (
+        <Text style={styles.small}>{t('İl devletten ayrılır ve devletsiz olur; orada ikamet edenler vatandaşlığını kaybeder. Başkente verilemez.')}</Text>
+      ) : null}
+      {kind === 'rename' ? (
+        <TextInput
+          accessibilityLabel={t('Yeni devlet adı')}
+          value={newName}
+          onChangeText={setNewName}
+          placeholder={t('Yeni devlet adı (3-22 karakter)')}
+          placeholderTextColor={colors.faint}
+          maxLength={22}
+          style={styles.input}
+        />
+      ) : null}
+      {kind === 'parliament_size' ? (
+        <View style={styles.chips}>
+          {[15, 30, 60, 80, 100, 150].map((v) => (
+            <Chip key={v} label={t('{n} sandalye', { n: v })} active={seats === v} onPress={() => setSeats(v)} />
+          ))}
+        </View>
+      ) : null}
+      {kind === 'market_tax' ? (
+        <>
+          <View style={styles.chips}>
+            {[0, 5, 10, 15, 20, 30, 50].map((v) => (
+              <Chip key={v} label={`%${v}`} active={mtax === v} onPress={() => setMtax(v)} />
+            ))}
+          </View>
+          <Text style={styles.small}>{t('Vatandaşların pazar satışlarından alınır, devlet bütçesine gider. Şu an %{x}.', { x: data.state?.market_tax_pct ?? 0 })}</Text>
+        </>
+      ) : null}
+      {kind === 'borders' ? (
+        <>
+          <View style={styles.chips}>
+            <Chip label={t('Açık')} active={open} color={colors.friend} onPress={() => setOpen(true)} />
+            <Chip label={t('Kapalı')} active={!open} color={colors.enemy} onPress={() => setOpen(false)} />
+          </View>
+          <Text style={styles.small}>{t('Sınırlar kapalıyken yalnız vatandaşlar devletin illerine gidebilir.')}</Text>
+        </>
+      ) : null}
+      {kind === 'travel_fee' ? (
+        <>
+          <View style={styles.chips}>
+            {[0, 500, 1000, 5000, 10000, 50000].map((v) => (
+              <Chip key={v} label={formatGold(v)} active={fee === v} onPress={() => setFee(v)} />
+            ))}
+          </View>
+          <Text style={styles.small}>{t('Vatandaş olmayanlar devletin bir iline giderken bu ücreti devlet bütçesine öder.')}</Text>
+        </>
+      ) : null}
+      {kind === 'early_election' ? <Text style={styles.small}>{t('Hemen yeni bir meclis seçimi açılır.')}</Text> : null}
+
       {kind === 'impeach' ? (
         <Text style={styles.muted}>
           {t('Başkanlık sisteminde başkanı görevden alır. Oy hakkı olanların üçte ikisi evet derse geçer ve hemen yeni başkanlık seçimi açılır.')}
@@ -470,7 +595,12 @@ function ProposeLaw({ data, powers, busy, run }: { data: Politics; powers: strin
         tone="gold"
         label={t('Öner (evet oyunla)')}
         onPress={submit}
-        disabled={busy || ((kind === 'war' || kind === 'build' || kind === 'develop') && !region) || (kind === 'transfer' && nickname.trim().length < 3)}
+        disabled={
+          busy ||
+          ((kind === 'war' || kind === 'build' || kind === 'develop' || kind === 'capital' || kind === 'independence') && !region) ||
+          (kind === 'transfer' && nickname.trim().length < 3) ||
+          (kind === 'rename' && newName.trim().length < 3)
+        }
       />
     </Panel>
   );

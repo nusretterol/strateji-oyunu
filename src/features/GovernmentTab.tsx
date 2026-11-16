@@ -31,8 +31,8 @@ export function officeName(office: Office, form?: string) {
   return t('Vali');
 }
 const officePowers: Record<Office, string> = {
-  economy: 'Vergi, bina, kaynak araştırması ve bütçe aktarımı kanunlarını oylamasız geçirir.',
-  foreign: 'Antlaşma önerme, kabul ve fesih kanunlarını oylamasız geçirir (Diplomasi sekmesi).',
+  economy: 'Vergi, pazar vergisi, bina, kaynak araştırması ve bütçe aktarımı kanunlarını oylamasız geçirir.',
+  foreign: 'Antlaşma, sınır ve seyahat ücreti kanunlarını oylamasız geçirir.',
   governor: 'Kendi ilinde bina ve kaynak araştırması kanunlarını oylamasız geçirir.',
 };
 const donateItems = ['money', 'gold', 'oil', 'ore', 'uranium', 'diamonds'] as const;

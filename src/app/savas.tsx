@@ -15,8 +15,8 @@ import { t, trName } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors, radius } from '@/theme';
 
-type Tab = 'cephe' | 'ordu' | 'cephanelik';
-const tabLabels: Record<Tab, string> = { cephe: 'Cepheler', ordu: 'Ordu', cephanelik: 'Cephanelik' };
+type Tab = 'cephe' | 'ordu' | 'cephanelik' | 'gecmis';
+const tabLabels: Record<Tab, string> = { cephe: 'Cepheler', ordu: 'Ordu', cephanelik: 'Cephanelik', gecmis: 'Geçmiş' };
 type Top = { attacker: { nickname: string; damage: number }[]; defender: { nickname: string; damage: number }[] };
 
 function warTitle(w: WarRow) {
@@ -132,7 +132,7 @@ export default function Savas() {
     <View style={{ flex: 1 }}>
       <Screen section="savas" title={t('Savaş')} subtitle={t('{n} açık cephe · 10 enerjide {d} hasar', { n: activeCount, d: formatGold(data?.damage_per_10 ?? 0) })}>
         <View style={styles.tabs}>
-          {(['cephe', 'ordu', 'cephanelik'] as const).map((tb) => (
+          {(['cephe', 'ordu', 'cephanelik', 'gecmis'] as const).map((tb) => (
             <Pressable
               key={tb}
               accessibilityRole="tab"
@@ -146,6 +146,8 @@ export default function Savas() {
 
         {!data ? (
           <Loading failed={failed} onRetry={load} color={colors.enemy} />
+        ) : tab === 'gecmis' ? (
+          <WarHistory />
         ) : tab === 'cephanelik' ? (
           <Armory data={data} busy={busy} onCraft={craft} />
         ) : tab === 'ordu' ? (
@@ -502,3 +504,57 @@ const styles = StyleSheet.create({
   chip: { minHeight: 38, paddingHorizontal: 10, borderRadius: 10, borderWidth: 2, borderColor: colors.line, justifyContent: 'center' },
   chipText: { fontSize: 12, fontWeight: '800' },
 });
+
+type HistoryRow = {
+  id: number;
+  kind: 'attack' | 'revolution';
+  winner: 'attacker' | 'defender';
+  finished_at: string;
+  region: string;
+  attacker: string | null;
+  defender: string | null;
+  attacker_damage: number;
+  defender_damage: number;
+  top: { nickname: string; damage: number; side: 'attacker' | 'defender' } | null;
+  my_damage: number;
+};
+
+// Biten savaşlar: kim kazandı, iki tarafın hasarı, en çok vuran ve senin payın
+function WarHistory() {
+  const [rows, setRows] = useState<HistoryRow[] | null>(null);
+  useEffect(() => {
+    supabase.rpc('war_history', { p_offset: 0 }).then(({ data }) => setRows((data as HistoryRow[]) ?? []));
+  }, []);
+  if (!rows) return <ActivityIndicator color={colors.enemy} style={{ marginTop: 30 }} />;
+  if (rows.length === 0) return <Text style={styles.muted}>{t('Henüz biten savaş yok.')}</Text>;
+  return (
+    <View style={{ gap: 6 }}>
+      {rows.map((w) => {
+        const att = w.attacker === 'Devrimciler' ? t('Devrimciler') : trName(w.attacker);
+        const def = trName(w.defender);
+        const total = Number(w.attacker_damage) + Number(w.defender_damage);
+        const share = total > 0 ? Number(w.attacker_damage) / total : 0.5;
+        const winnerName = w.winner === 'attacker' ? att : def;
+        return (
+          <Panel key={w.id} style={{ gap: 4 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <Text style={styles.bold} numberOfLines={1}>
+                {w.kind === 'revolution' ? t('{r} devrimi', { r: w.region }) : t('{r} cephesi', { r: w.region })}
+              </Text>
+              <Text style={[styles.bold, { color: w.winner === 'attacker' ? colors.enemy : colors.friend }]}>{t('{s} kazandı', { s: winnerName })}</Text>
+            </View>
+            <View style={{ flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: colors.line }}>
+              <View style={{ flex: Math.max(0.02, share), backgroundColor: colors.enemy }} />
+              <View style={{ flex: Math.max(0.02, 1 - share), backgroundColor: colors.friend }} />
+            </View>
+            <Text style={styles.small}>
+              {att} {formatGold(w.attacker_damage)} · {formatGold(w.defender_damage)} {def}
+              {w.top ? ` · ${t('En çok vuran: {n} ({d})', { n: w.top.nickname, d: formatGold(w.top.damage) })}` : ''}
+              {Number(w.my_damage) > 0 ? ` · ${t('Senin hasarın: {d}', { d: formatGold(w.my_damage) })}` : ''}
+            </Text>
+          </Panel>
+        );
+      })}
+    </View>
+  );
+}

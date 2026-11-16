@@ -39,10 +39,12 @@ const weaponOrder: WeaponKey[] = ['tanks', 'aircraft', 'missiles'];
 export default function OyuncuProfili() {
   const { nick } = useLocalSearchParams<{ nick: string }>();
   const [p, setP] = useState<Profile | null | undefined>(undefined);
+  const [badges, setBadges] = useState<{ key: string; title: string; icon: string }[]>([]);
 
   useEffect(() => {
     if (!nick) return;
     supabase.rpc('player_profile', { p_nickname: nick }).then(({ data }) => setP((data as Profile | null) ?? null));
+    supabase.rpc('achievements_overview', { p_nickname: nick }).then(({ data }) => setBadges((data as typeof badges) ?? []));
   }, [nick]);
 
   const openRank = (k: 'level' | 'damage' | 'strength') => router.push(`/siralama?k=${k}` as Href);
@@ -80,12 +82,37 @@ export default function OyuncuProfili() {
             </Panel>
 
             <Panel>
+              <PanelTitle right={<Text style={styles.small}>{badges.length}</Text>}>{t('Rozetler')}</PanelTitle>
+              {badges.length === 0 ? (
+                <Text style={styles.small}>{p.is_me ? t('Henüz rozetin yok. Başarımlardan kazan.') : t('Henüz rozeti yok.')}</Text>
+              ) : (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+                  {badges.map((b) => (
+                    <View key={b.key} accessibilityLabel={t(b.title)} style={styles.badgeIcon}>
+                      <Text style={{ fontSize: 18 }}>{b.icon}</Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </Panel>
+
+            <Panel>
               <PanelTitle>{t('Sıralama')}</PanelTitle>
               <View style={{ flexDirection: 'row', gap: 6 }}>
                 <RankChip label={t('Seviye')} rank={p.ranks.level} onPress={() => openRank('level')} />
                 <RankChip label={t('Hasar')} rank={p.ranks.damage} onPress={() => openRank('damage')} />
                 <RankChip label={t('Güç')} rank={p.ranks.strength} onPress={() => openRank('strength')} />
               </View>
+              {p.is_me ? (
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  <Pressable accessibilityRole="button" onPress={() => router.push('/turnuva' as Href)} style={styles.linkChip}>
+                    <Text style={[styles.small, { color: colors.gold, fontWeight: '800' }]}>🏆 {t('Turnuva')}</Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" onPress={() => router.push('/basarimlar' as Href)} style={styles.linkChip}>
+                    <Text style={[styles.small, { color: colors.xp, fontWeight: '800' }]}>🎖 {t('Başarımlar')}</Text>
+                  </Pressable>
+                </View>
+              ) : null}
               {p.is_me && p.ranks.damage_gap ? (
                 <Text style={styles.small}>{t('Bir üst sıraya çıkmak için {d} hasar daha ver.', { d: formatGold(p.ranks.damage_gap) })}</Text>
               ) : null}
@@ -225,4 +252,6 @@ const styles = StyleSheet.create({
   energyBox: { flexDirection: 'row', backgroundColor: colors.panelAlt, borderRadius: 12, paddingVertical: 10 },
   vsep: { width: 1, backgroundColor: colors.line },
   link: { minHeight: 44, justifyContent: 'center' },
+  linkChip: { flex: 1, minHeight: 40, borderRadius: 10, backgroundColor: colors.panelAlt, alignItems: 'center', justifyContent: 'center' },
+  badgeIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.panelAlt, alignItems: 'center', justifyContent: 'center' },
 });

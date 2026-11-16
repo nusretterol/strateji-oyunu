@@ -632,4 +632,63 @@ select (r->>'owner_units')::numeric * 2 between (r->>'units')::numeric * 0.5 - (
   \echo 'HATA: kendi fabrikasında sahip payı yarıya inmedi'
   select 1/0;
 \endif
+-- 24) Bildirimler, savaş geçmişi, turnuva, başarımlar
+reset role;
+select count(*) > 0 as bildirim_var from public.notifications \gset nt_
+\if :nt_bildirim_var
+\else
+  \echo 'HATA: hiç bildirim yazılmadı'
+  select 1/0;
+\endif
+select count(*) > 0 as haftalik_var from public.weekly_stats \gset ws_
+\if :ws_haftalik_var
+\else
+  \echo 'HATA: haftalık sayaç işlenmedi'
+  select 1/0;
+\endif
+-- Bu haftanın sayaçlarını geçen haftaya taşı: ödül dağıtımı denensin
+update public.weekly_stats set week = private.week_tr() - 7;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select jsonb_typeof(public.war_history()) = 'array' as gecmis_dizi;
+select jsonb_array_length(public.tournament_overview()->'last') > 0 as gecen_hafta_odul \gset to_
+\if :to_gecen_hafta_odul
+\else
+  \echo 'HATA: turnuva ödülü dağıtılmadı'
+  select 1/0;
+\endif
+reset role;
+select (select count(*) from public.weekly_payouts where week = private.week_tr() - 7) as odul_sayisi \gset tp_
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select jsonb_typeof(public.tournament_overview()) as tekrar;
+reset role;
+select (select count(*) from public.weekly_payouts where week = private.week_tr() - 7) = :tp_odul_sayisi as cift_odul_yok \gset tq_
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+\if :tq_cift_odul_yok
+\else
+  \echo 'HATA: turnuva ödülü iki kez dağıtıldı'
+  select 1/0;
+\endif
+select count(*) filter (where (a->>'ready')::boolean) > 0 as acik_basarim
+  from jsonb_array_elements(public.achievements_overview()) a \gset ac_
+\if :ac_acik_basarim
+\else
+  \echo 'HATA: hiç açılmış başarım yok'
+  select 1/0;
+\endif
+select public.claim_achievement((select a->>'key' from jsonb_array_elements(public.achievements_overview()) a
+                                 where (a->>'ready')::boolean and not (a->>'claimed')::boolean limit 1)) >= 0 as basarim_alindi;
+do $$ begin
+  perform public.claim_achievement('level_100');
+  raise exception 'HATA: açılmamış başarım alındı';
+exception when others then
+  if sqlerrm <> 'başarım henüz açılmadı' then raise; end if;
+end $$;
+select jsonb_array_length(public.achievements_overview('Nusret')) >= 1 as rozet_var;
+select (public.my_notifications()->>'unread')::int >= 0 as okunmamis;
+select public.mark_notifications_read();
+select public.unread_notifications() = 0 as hepsi_okundu;
+reset role;
 \echo 'TESTLER TAMAM'

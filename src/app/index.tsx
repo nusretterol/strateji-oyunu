@@ -158,6 +158,14 @@ export default function AnaUs() {
                 <Text style={styles.small}>{t('Hasar')}</Text>
               </Pressable>
             </View>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              <Pressable accessibilityRole="button" onPress={() => router.push('/turnuva' as Href)} style={styles.chipLink}>
+                <Text style={[styles.small, { color: colors.gold, fontWeight: '800' }]}>🏆 {t('Turnuva')}</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={() => router.push('/basarimlar' as Href)} style={styles.chipLink}>
+                <Text style={[styles.small, { color: colors.xp, fontWeight: '800' }]}>🎖 {t('Başarımlar')}</Text>
+              </Pressable>
+            </View>
             <LangSwitch />
             <Pressable accessibilityRole="button" onPress={signOut} style={{ marginTop: 'auto', minHeight: 44, justifyContent: 'center' }}>
               <Text style={{ color: colors.faint, fontSize: 12 }}>{t('Çıkış yap')}</Text>

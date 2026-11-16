@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
+import { NotificationBell } from '@/features/Notifications';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ProgressBar } from '@/components/ui';
@@ -67,6 +68,7 @@ export function TopBar({ title, subtitle, accent, wallet }: { title: string; sub
           <Ionicons name="shield-half" size={20} color={colors.enemy} />
         </Pressable>
       ) : null}
+      <NotificationBell />
       <Pressable accessibilityRole="button" accessibilityLabel={t('Sohbet')} onPress={() => router.navigate('/sohbet')} style={styles.iconBtn}>
         <Ionicons name="chatbubbles" size={20} color={colors.money} />
       </Pressable>

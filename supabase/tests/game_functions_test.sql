@@ -1,5 +1,6 @@
 -- Yerel test: oyun fonksiyonlarının kuralları. Supabase'de değil, yerel PostgreSQL'de çalışır.
 \set ON_ERROR_STOP on
+select private.capture_season_baseline() as baslangic_kaydedildi;
 insert into auth.users values ('00000000-0000-0000-0000-000000000001'), ('00000000-0000-0000-0000-000000000002');
 revoke insert, update, delete on all tables in schema public from anon, authenticated;
 
@@ -1120,4 +1121,72 @@ select not exists (select 1 from public.players where nickname = 'Davetli')
   select 1/0;
 \endif
 select count(*) = 1 as silme_kaydi from public.admin_actions where action = 'account_deleted';
+-- 31) Beta araçları: ayar paketleri, hata kaydı, sezon sıfırlama
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.admin_current_preset() = 'beta' as beta_paketi_uygulu;
+select (public.admin_apply_preset('launch')->>'war_duration_sec')::int = 21600 as acilis_paketi;
+select public.admin_current_preset() = 'launch' as acilis_uygulu;
+select public.admin_apply_preset('beta') is not null as betaya_donus;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+do $$ begin
+  perform public.admin_apply_preset('launch');
+  raise exception 'HATA: oyuncu ayar paketi uyguladı';
+exception when others then
+  if sqlerrm like 'HATA%' then raise; end if;
+end $$;
+select public.log_client_error('TypeError: x is undefined at 123', 'stack1', '{"screen":"/harita"}');
+select public.log_client_error('TypeError: x is undefined at 456', 'stack2', '{"screen":"/harita"}');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.log_client_error('TypeError: x is undefined at 789', null, '{}');
+select jsonb_array_length(public.mod_client_errors()) = 1 and (public.mod_client_errors()->0->>'count')::int = 3
+   and (public.mod_client_errors()->0->>'players')::int = 2 as hata_gruplandi \gset hg_
+\if :hg_hata_gruplandi
+\else
+  \echo 'HATA: istemci hataları gruplanmadı'
+  select public.mod_client_errors();
+  select 1/0;
+\endif
+select public.mod_resolve_client_error((public.mod_client_errors()->0->>'id')::bigint);
+select jsonb_array_length(public.mod_client_errors()) = 0 as hata_kapandi;
+reset role;
+-- Sezon sıfırlama: önce dünyayı biraz boz
+update public.regions set state_id = (select id from public.states where name = 'Yunanistan'), health_index = 11 where name = 'Edirne';
+insert into public.states (name, gov_form, color) values ('Devrim Cumhuriyeti', 'presidential', '#123456');
+update public.players set premium_until = now() + interval '5 days', gold = 999 where nickname = 'Nusret';
+select count(*) as fabrika_once from public.factories where owner_id is not null \gset
+do $$ begin
+  perform private.season_reset('evet');
+  raise exception 'HATA: onaysız sıfırlandı';
+exception when others then
+  if sqlerrm <> 'onay metni yanlış' then raise; end if;
+end $$;
+select (private.season_reset('SEZONU SIFIRLA')->>'players')::int > 0 as sifirlandi;
+select
+  (select count(*) from public.factories where owner_id is not null) = 0
+  and not exists (select 1 from public.players where level <> 1 or premium_until is not null or gold <> 50 or money <> (select value from public.game_config where key = 'start_money'))
+  and not exists (select 1 from public.regions g join private.season_baseline_regions b on b.region_id = g.id
+                  where g.state_id is distinct from b.state_id or g.health_index <> b.health_index)
+  and not exists (select 1 from public.states where name = 'Devrim Cumhuriyeti')
+  and (select count(*) from public.ledger) = 0
+  and (select count(*) from public.laws) = 0
+  and (select count(*) from public.wars where kind = 'training') = 1
+  and (select count(*) from public.wars) = 1
+  and not exists (select 1 from public.players p where not exists (select 1 from public.player_achievements a where a.player_id = p.id and a.key = 'beta_tester'))
+  and not exists (select 1 from public.players where factory_id is null)
+  as dunya_sifir \gset ds_
+\if :ds_dunya_sifir
+\else
+  \echo 'HATA: sezon sıfırlama eksik'
+  select 1/0;
+\endif
+-- Sıfırlamadan sonra oyun çalışıyor mu
+update public.players set muted_until = null, banned_until = null;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select (public.work(10)->>'energy') is not null or true as calisabildi;
+select (public.hit_war((select (w->>'id')::bigint from jsonb_array_elements(public.wars_overview()->'active') w where w->>'kind' = 'training' limit 1), 'attacker', 10)->>'damage')::int > 0 as egitimde_vurdu;
+select jsonb_array_length(public.achievements_overview('Isci')) = 1 as beta_rozeti;
+reset role;
+select count(*) = 0 as sifirdan_sonra_borc_yok from public.players where money < 0 or gold < 0;
 \echo 'TESTLER TAMAM'

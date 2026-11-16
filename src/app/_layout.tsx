@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Slot } from 'expo-router';
+import { Slot, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Updates from 'expo-updates';
@@ -17,10 +17,12 @@ import { LoginScreen } from '@/features/LoginScreen';
 import { SetPasswordScreen } from '@/features/SetPasswordScreen';
 import { GameProvider, useGame } from '@/game/GameProvider';
 import { t, translateError, useLang } from '@/i18n';
+import { installErrorReporter, reportError, setErrorScreen } from '@/lib/errorReporter';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
+installErrorReporter();
 
 // Oturum yoksa giriş, karakter yoksa vatan seçimi, ikisi de varsa oyun.
 // Bu kurulumun kalıcı kimliği (çoklu hesap tespiti için oturum kaydına eklenir).
@@ -37,6 +39,10 @@ async function installId() {
 function Gate() {
   const { ready, session, player, needsPassword, blocked, signOut } = useGame();
   const playerId = player?.id;
+  const pathname = usePathname();
+  useEffect(() => {
+    setErrorScreen(pathname);
+  }, [pathname]);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
@@ -78,6 +84,22 @@ function Gate() {
         <Coach />
         <AwayReport />
       </View>
+    </View>
+  );
+}
+
+// Bir ekran çizilirken hata olursa oyun çökmek yerine bu ekranı gösterir ve hatayı bildirir.
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => {
+    reportError(error, { boundary: true });
+  }, [error]);
+  return (
+    <View style={[styles.root, styles.center, { gap: 12, padding: 24 }]}>
+      <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800' }}>{t('Bir şeyler ters gitti')}</Text>
+      <Text style={{ color: colors.muted, textAlign: 'center' }}>{t('Hata ekibe otomatik bildirildi. Tekrar deneyebilirsin.')}</Text>
+      <Pressable accessibilityRole="button" onPress={retry} style={styles.retry}>
+        <Text style={{ color: '#062118', fontWeight: '900' }}>{t('Tekrar dene')}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -124,4 +146,5 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   center: { alignItems: 'center', justifyContent: 'center' },
   row: { flex: 1, flexDirection: 'row' },
+  retry: { minHeight: 44, paddingHorizontal: 24, borderRadius: 12, backgroundColor: colors.friend, alignItems: 'center', justifyContent: 'center' },
 });

@@ -38,6 +38,16 @@ type ContentReport = {
   reasons: string[] | null;
 };
 type Feedback = { id: number; kind: 'bug' | 'idea' | 'other'; body: string; app_info: string | null; at: string; nickname: string | null };
+type ClientError = {
+  id: number;
+  message: string;
+  stack: string | null;
+  context: { screen?: string; platform?: string; version?: string; update?: string; fatal?: boolean };
+  count: number;
+  players: number;
+  last_seen: string;
+  first_player: string | null;
+};
 type PlayerFile = {
   nickname: string;
   role: string;
@@ -62,6 +72,8 @@ const actionNames: Record<string, string> = {
   dismiss_report: 'şikayeti kapattı',
   delete_dm: 'özel mesaj sildi',
   account_deleted: 'hesabını sildi (oyuncu)',
+  apply_preset: 'ayar paketi uyguladı',
+  season_reset: 'sezonu sıfırladı',
   delete_article: 'makale sildi',
   delete_comment: 'yorum sildi',
   dismiss_content_report: 'yazı şikayetini kapattı',
@@ -88,12 +100,14 @@ export default function Yonetim() {
   const [dmReports, setDmReports] = useState<DmReport[]>([]);
   const [contentReports, setContentReports] = useState<ContentReport[]>([]);
   const [feedback, setFeedback] = useState<Feedback[]>([]);
+  const [clientErrors, setClientErrors] = useState<ClientError[]>([]);
+  const [preset, setPreset] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<ToastMsg | null>(null);
   const clearToast = useCallback(() => setToast(null), []);
 
   const load = useCallback(async () => {
-    const [{ data: d, error }, dm, cr, fb] = await Promise.all([supabase.rpc('mod_overview'), supabase.rpc('mod_dm_reports'), supabase.rpc('mod_content_reports'), supabase.rpc('mod_feedback')]);
+    const [{ data: d, error }, dm, cr, fb, ce, pr] = await Promise.all([supabase.rpc('mod_overview'), supabase.rpc('mod_dm_reports'), supabase.rpc('mod_content_reports'), supabase.rpc('mod_feedback'), supabase.rpc('mod_client_errors'), supabase.rpc('admin_current_preset')]);
     if (error) {
       setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
       return;
@@ -102,6 +116,8 @@ export default function Yonetim() {
     setDmReports((dm.data as DmReport[] | null) ?? []);
     setContentReports((cr.data as ContentReport[] | null) ?? []);
     setFeedback((fb.data as Feedback[] | null) ?? []);
+    setClientErrors((ce.data as ClientError[] | null) ?? []);
+    setPreset((pr.data as string | null) ?? null);
   }, []);
 
   useFocusEffect(
@@ -154,11 +170,11 @@ export default function Yonetim() {
         {!data ? (
           <ActivityIndicator color={colors.enemy} />
         ) : tab === 'genel' ? (
-          <General data={data} dmReports={dmReports} contentReports={contentReports} feedback={feedback} busy={busy} run={run} />
+          <General data={data} dmReports={dmReports} contentReports={contentReports} feedback={feedback} clientErrors={clientErrors} busy={busy} run={run} />
         ) : tab === 'oyuncu' ? (
           <PlayerTab admin={admin} busy={busy} run={run} notify={(t, tone) => setToast({ id: Date.now(), text: t, tone })} />
         ) : (
-          <ConfigTab data={data} busy={busy} run={run} />
+          <ConfigTab data={data} busy={busy} run={run} preset={preset} />
         )}
       </Screen>
       <Toast msg={toast} onDone={clearToast} />
@@ -168,7 +184,7 @@ export default function Yonetim() {
 
 type Run = (fn: string, args: Record<string, unknown>, ok: string) => Promise<boolean>;
 
-function General({ data, dmReports, contentReports, feedback, busy, run }: { data: Overview; dmReports: DmReport[]; contentReports: ContentReport[]; feedback: Feedback[]; busy: boolean; run: Run }) {
+function General({ data, dmReports, contentReports, feedback, clientErrors, busy, run }: { data: Overview; dmReports: DmReport[]; contentReports: ContentReport[]; feedback: Feedback[]; clientErrors: ClientError[]; busy: boolean; run: Run }) {
   const s = data.stats;
   return (
     <View style={styles.cols}>
@@ -270,6 +286,27 @@ function General({ data, dmReports, contentReports, feedback, busy, run }: { dat
                 ) : null}
                 <GameButton tone="xp" label="Sorun yok" onPress={() => run('mod_resolve_content_report', { p_report: r.report_id, p_delete: false }, 'Şikayet kapatıldı')} disabled={busy} />
               </View>
+            </View>
+          ))}
+        </Panel>
+        <Panel>
+          <PanelTitle>Uygulama hataları</PanelTitle>
+          {clientErrors.length === 0 ? <Text style={styles.small}>Açık hata yok.</Text> : null}
+          {clientErrors.map((e) => (
+            <View key={e.id} style={styles.card}>
+              <Text style={[styles.bold, e.context.fatal && { color: colors.enemy }]} numberOfLines={3}>
+                {e.context.fatal ? '💥 ' : ''}
+                {e.message}
+              </Text>
+              <Text style={styles.small}>
+                {e.count} kez · {e.players} oyuncu · son {dt(e.last_seen)} · {e.context.screen ?? '—'} · {e.context.platform ?? ''} {e.context.version ?? ''} · ilk: {e.first_player ?? '—'}
+              </Text>
+              {e.stack ? (
+                <Text style={[styles.small, { fontFamily: 'monospace' }]} numberOfLines={6} selectable>
+                  {e.stack}
+                </Text>
+              ) : null}
+              <GameButton tone="xp" label="Çözüldü" onPress={() => run('mod_resolve_client_error', { p_id: e.id }, 'Hata kapatıldı')} disabled={busy} />
             </View>
           ))}
         </Panel>
@@ -466,11 +503,39 @@ function PlayerTab({ admin, busy, run, notify }: { admin: boolean; busy: boolean
   );
 }
 
-function ConfigTab({ data, busy, run }: { data: Overview; busy: boolean; run: Run }) {
+function ConfigTab({ data, busy, run, preset }: { data: Overview; busy: boolean; run: Run; preset: string | null }) {
   const [edit, setEdit] = useState<Record<string, string>>({});
   const [filter, setFilter] = useState('');
   const rows = data.config.filter((c) => !filter || c.key.includes(filter.toLowerCase()) || (c.note ?? '').toLowerCase().includes(filter.toLowerCase()));
   return (
+    <>
+    <Panel>
+      <PanelTitle right={<Text style={[styles.small, { color: preset === 'beta' ? colors.gold : colors.friend }]}>{preset === 'beta' ? 'Şu an: beta' : preset === 'launch' ? 'Şu an: açılış' : 'Şu an: özel'}</Text>}>
+        Tempo paketi
+      </PanelTitle>
+      <Text style={styles.small}>Beta: savaş 2 sa, oylama 6 sa, meclis 2 günde bir, başkanlık 4 günde bir. Açılış: savaş 6 sa, oylama 1 gün, meclis 7 günde bir, başkanlık 14 günde bir.</Text>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        <GameButton
+          tone="gold"
+          label="Beta temposu"
+          onPress={() => Alert.alert('Beta temposu uygulansın mı?', 'Yeni başlayan savaş ve seçimler kısa sürer.', [
+            { text: 'Vazgeç', style: 'cancel' },
+            { text: 'Uygula', onPress: () => run('admin_apply_preset', { p_preset: 'beta' }, 'Beta temposu uygulandı') },
+          ])}
+          disabled={busy || preset === 'beta'}
+          style={{ flex: 1 }}
+        />
+        <GameButton
+          label="Açılış ayarları"
+          onPress={() => Alert.alert('Açılış ayarları uygulansın mı?', 'Gerçek oyun temposuna dönülür.', [
+            { text: 'Vazgeç', style: 'cancel' },
+            { text: 'Uygula', onPress: () => run('admin_apply_preset', { p_preset: 'launch' }, 'Açılış ayarları uygulandı') },
+          ])}
+          disabled={busy || preset === 'launch'}
+          style={{ flex: 1 }}
+        />
+      </View>
+    </Panel>
     <Panel>
       <PanelTitle>Oyun ayarları</PanelTitle>
       <Text style={styles.small}>Değişiklik hemen geçerli olur ve kayda geçer. "TEST" yazanlar yayından önce gerçek değerlerine döndürülmeli.</Text>
@@ -509,6 +574,7 @@ function ConfigTab({ data, busy, run }: { data: Overview; busy: boolean; run: Ru
         );
       })}
     </Panel>
+    </>
   );
 }
 

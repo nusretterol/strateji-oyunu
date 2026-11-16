@@ -10,12 +10,14 @@ import { playSound } from '@/lib/sound';
 
 // Telefon bildirimleri: sunucu önemli olaylarda (saldırı, oylama, özel mesaj…) Expo üzerinden bildirim yollar.
 // Oyun açıkken telefon bildirimi gösterilmez; zil sesi çalar ve oyun içi zil zaten güncellenir.
-Notifications.setNotificationHandler({
-  handleNotification: async () => {
-    playSound('ding');
-    return { shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false };
-  },
-});
+if (Platform.OS !== 'web') {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => {
+      playSound('ding');
+      return { shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false };
+    },
+  });
+}
 
 let currentToken: string | null = null;
 
@@ -79,4 +81,6 @@ export function openFromNotification(response: Notifications.NotificationRespons
   Notifications.clearLastNotificationResponse();
 }
 
-export { Notifications };
+// Son dokunulan bildirim (web'de telefon bildirimi yok, hep null)
+export const useLastNotificationResponse: () => Notifications.NotificationResponse | null | undefined =
+  Platform.OS === 'web' ? () => null : Notifications.useLastNotificationResponse;

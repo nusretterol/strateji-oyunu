@@ -26,6 +26,7 @@ export function useAnnouncementsVisible() {
       return () => newsListeners.delete(l);
     },
     () => newsVisible,
+    () => newsVisible,
   );
 }
 

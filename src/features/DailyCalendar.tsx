@@ -38,6 +38,7 @@ function useOpenRequested() {
       return () => openListeners.delete(l);
     },
     () => openRequested,
+    () => openRequested,
   );
 }
 

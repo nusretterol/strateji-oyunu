@@ -1,0 +1,14 @@
+# Web sürümünü (iPhone ve bilgisayar oyuncuları için) Expo Hosting'e yayınlar.
+# Her çalıştırma projenin sabit adresini (…expo.app) günceller.
+name: Web sürümünü yayınla
+
+jobs:
+  deploy_web:
+    name: Web yayını
+    type: deploy
+    environment: preview
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: https://jqfumxrcvdaiprjvyifc.supabase.co
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_tlrgVIW5Sk6GA058okaO2A_j4_VtbIN
+    params:
+      prod: true

@@ -9,11 +9,14 @@ if (!url || !anonKey) {
   console.warn('Supabase ayarları eksik: .env dosyasına EXPO_PUBLIC_SUPABASE_URL ve EXPO_PUBLIC_SUPABASE_ANON_KEY ekleyin.');
 }
 
+// Web sürümünün sayfaları yayın öncesi sunucuda üretilirken tarayıcı (window) yoktur; o sırada oturum saklanmaz.
+const isServer = typeof window === 'undefined';
+
 export const supabase = createClient(url ?? 'http://localhost', anonKey ?? 'missing', {
   auth: {
-    storage: AsyncStorage,
-    autoRefreshToken: true,
-    persistSession: true,
+    storage: isServer ? undefined : AsyncStorage,
+    autoRefreshToken: !isServer,
+    persistSession: !isServer,
     detectSessionInUrl: false,
   },
 });

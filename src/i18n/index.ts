@@ -20,9 +20,14 @@ let current: Lang = deviceLang();
 const listeners = new Set<() => void>();
 
 // Kayıtlı tercih varsa açılışta yüklenir.
-AsyncStorage.getItem(STORAGE_KEY).then((v) => {
-  if (v === 'tr' || v === 'en') setLang(v, false);
-});
+// (Web sayfaları sunucuda üretilirken tarayıcı deposu yoktur, o zaman atlanır.)
+if (typeof window !== 'undefined') {
+  AsyncStorage.getItem(STORAGE_KEY)
+    .then((v) => {
+      if (v === 'tr' || v === 'en') setLang(v, false);
+    })
+    .catch(() => {});
+}
 
 export function getLang() {
   return current;
@@ -42,6 +47,7 @@ export function useLang() {
       listeners.add(cb);
       return () => listeners.delete(cb);
     },
+    () => current,
     () => current,
   );
 }

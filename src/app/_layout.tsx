@@ -4,13 +4,14 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Updates from 'expo-updates';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { LevelUpOverlay } from '@/components/Effects';
 import { Rail } from '@/components/Rail';
+import { WebAlertHost } from '@/components/WebAlert';
 import { Announcements } from '@/features/Announcements';
 import { AwayReport } from '@/features/AwayReport';
 import { Coach } from '@/features/Coach';
@@ -21,7 +22,7 @@ import { SetPasswordScreen } from '@/features/SetPasswordScreen';
 import { GameProvider, useGame } from '@/game/GameProvider';
 import { t, translateError, useLang } from '@/i18n';
 import { installErrorReporter, reportError, setErrorScreen } from '@/lib/errorReporter';
-import { Notifications, openFromNotification, registerPush } from '@/lib/push';
+import { openFromNotification, registerPush, useLastNotificationResponse } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
@@ -64,7 +65,7 @@ function Gate() {
   }, [playerId]);
 
   // Bildirime dokunarak açıldıysa ilgili ekrana git
-  const lastResponse = Notifications.useLastNotificationResponse();
+  const lastResponse = useLastNotificationResponse();
   useEffect(() => {
     if (playerId) openFromNotification(lastResponse);
   }, [playerId, lastResponse]);
@@ -136,6 +137,24 @@ async function applyUpdateIfAvailable() {
   }
 }
 
+// Web'de ekran yönü kilitlenemez: telefon dik tutulursa yan çevirme uyarısı gösterilir.
+function RotateHint() {
+  const { width, height } = useWindowDimensions();
+  // Sayfa sunucuda ekran boyutu bilinmeden üretilir; uyarı ancak tarayıcıda açıldıktan sonra çizilir
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (Platform.OS !== 'web' || !mounted || height <= width || width > 900) return null;
+  return (
+    <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: colors.bg, gap: 12, padding: 24, zIndex: 100 }]}>
+      <Text style={{ fontSize: 56 }}>
+        📱<Text style={{ color: colors.gold }}> ↻</Text>
+      </Text>
+      <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800', textAlign: 'center' }}>{t('Telefonunu yan çevir')}</Text>
+      <Text style={{ color: colors.muted, textAlign: 'center' }}>{t('Oyun yatay ekranda oynanır.')}</Text>
+    </View>
+  );
+}
+
 export default function RootLayout() {
   // Dil değişince oyun ağacı yeniden kurulur ve tüm metinler yeni dilde çizilir.
   const lang = useLang();
@@ -154,6 +173,8 @@ export default function RootLayout() {
         <GameProvider>
           <Gate key={lang} />
         </GameProvider>
+        <WebAlertHost />
+        <RotateHint />
       </SafeAreaView>
     </SafeAreaProvider>
     </GestureHandlerRootView>

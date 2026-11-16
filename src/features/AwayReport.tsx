@@ -46,6 +46,7 @@ export function useAwayVisible() {
       return () => awayListeners.delete(l);
     },
     () => awayVisible,
+    () => awayVisible,
   );
 }
 

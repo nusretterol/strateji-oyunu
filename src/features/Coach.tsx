@@ -24,6 +24,7 @@ export function useWelcomeVisible() {
       return () => welcomeListeners.delete(l);
     },
     () => welcomeOpen,
+    () => welcomeOpen,
   );
 }
 

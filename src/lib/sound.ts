@@ -63,5 +63,6 @@ export function useSoundEnabled() {
       return () => listeners.delete(l);
     },
     () => enabled,
+    () => enabled,
   );
 }

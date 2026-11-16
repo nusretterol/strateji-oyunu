@@ -125,6 +125,7 @@ function useCelebratedLevel() {
       return () => levelListeners.delete(l);
     },
     () => levelShown,
+    () => levelShown,
   );
 }
 

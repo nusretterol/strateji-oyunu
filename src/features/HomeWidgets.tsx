@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import { GameButton, Panel, PanelTitle } from '@/components/ui';
 import { devColor } from '@/game/devScore';
@@ -51,7 +51,9 @@ export function FrontCard({
   now,
   busy,
   onHit,
+  style,
 }: {
+  style?: ViewStyle;
   front: HomeOverview['front'];
   per10: number;
   energy: number;
@@ -62,7 +64,7 @@ export function FrontCard({
 }) {
   if (!front) {
     return (
-      <Panel style={styles.card}>
+      <Panel style={[styles.card, style]}>
         <PanelTitle>{t('Cephe')}</PanelTitle>
         <Text style={styles.muted}>{t('Açık savaş yok.')}</Text>
       </Panel>
@@ -84,7 +86,7 @@ export function FrontCard({
   const sideName = front.side === 'attacker' ? attName : trName(front.defender);
 
   return (
-    <Panel style={[styles.card, { flex: 1.5, borderColor: tagColor, borderWidth: front.reason === 'training' ? 0 : 2 }]}>
+    <Panel style={[styles.card, { flex: 1.5, borderColor: tagColor, borderWidth: front.reason === 'training' ? 0 : 2 }, style]}>
       <View style={styles.rowBetween}>
         <Text style={[styles.tag, { color: tagColor }]}>{tag}</Text>
         {left !== null ? <Text style={[styles.bold, { color: colors.enemy }]}>{formatDuration(Math.max(0, left))}</Text> : null}

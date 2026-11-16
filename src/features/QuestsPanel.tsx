@@ -1,7 +1,9 @@
 import { router, type Href } from 'expo-router';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Panel, PanelTitle, ProgressBar } from '@/components/ui';
+import { openDailyCalendar } from '@/features/DailyCalendar';
 import { formatGold } from '@/game/format';
 import { t } from '@/i18n';
 import { colors } from '@/theme';
@@ -19,8 +21,9 @@ export type Quests = {
 
 type Act = (fn: string, args: Record<string, unknown>, ok: (d: unknown) => string) => void;
 
-// Ana üsteki ödül merkezi: rehber, günlük ödül, günlük görevler ve tamamlama bonusu.
-export function QuestsPanel({ data, busy, act, now }: { data: Quests | null; busy: boolean; act: Act; now: number }) {
+// Ana üsteki sağ sütun: üstte verilen kart (hızlı saldırı), giriş takvimi, günlük görevler ve tamamlama bonusu.
+// Rehber burada değil; sağ alttaki Rehber düğmesinden izlenir.
+export function QuestsPanel({ data, busy, act, now, header }: { data: Quests | null; busy: boolean; act: Act; now: number; header?: ReactNode }) {
   if (!data) {
     return (
       <Panel style={{ width: 270 }}>
@@ -28,8 +31,6 @@ export function QuestsPanel({ data, busy, act, now }: { data: Quests | null; bus
       </Panel>
     );
   }
-  const step = data.tutorial.find((x) => !x.claimed);
-  const doneSteps = data.tutorial.filter((x) => x.claimed).length;
   const allClaimed = data.quests.every((q) => q.claimed);
   const left = Math.max(0, new Date(data.resets_at).getTime() - now);
   const h = Math.floor(left / 3_600_000);
@@ -37,27 +38,7 @@ export function QuestsPanel({ data, busy, act, now }: { data: Quests | null; bus
 
   return (
     <View style={{ width: 270, gap: 10 }}>
-      {step ? (
-        <Panel style={{ borderWidth: 2, borderColor: colors.xp }}>
-          <PanelTitle right={<Text style={styles.small}>{doneSteps}/{data.tutorial.length}</Text>}>{t('Rehber')}</PanelTitle>
-          <View style={styles.dots}>
-            {data.tutorial.map((x) => (
-              <View key={x.step} style={[styles.dot, x.claimed && { backgroundColor: colors.xp }, x.step === step.step && { borderColor: colors.xp }]} />
-            ))}
-          </View>
-          <Text style={styles.bold}>{t(step.title)}</Text>
-          <Text style={styles.muted}>{t(step.hint)}</Text>
-          {step.done ? (
-            <RewardButton
-              label={t('Ödülü al · +{g} altın', { g: formatGold(step.gold) })}
-              disabled={busy}
-              onPress={() => act('claim_tutorial', { p_step: step.step }, (g) => t('Rehber · +{g} altın', { g: formatGold(Number(g)) }))}
-            />
-          ) : (
-            <GoButton label={t('Git ›  (+{g} altın)', { g: formatGold(step.gold) })} onPress={() => router.navigate(step.route as Href)} />
-          )}
-        </Panel>
-      ) : null}
+      {header}
 
       <Panel>
         <PanelTitle right={<Text style={styles.small}>{t('{h}s {m}d sonra yenilenir', { h, m })}</Text>}>{t('Günlük görevler')}</PanelTitle>
@@ -65,21 +46,14 @@ export function QuestsPanel({ data, busy, act, now }: { data: Quests | null; bus
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
             <Text style={styles.bold}>{t('Günlük giriş ödülü')}</Text>
-            <Text style={styles.small}>{t('Seri {n}. gün · 7. gün en büyük ödül', { n: data.daily_streak ?? 0 })}</Text>
+            <Text style={styles.small}>{t('30 günlük takvim · 7, 14, 21 ve 30. gün sandık')}</Text>
           </View>
           {data.daily_claimed ? (
-            <Text style={styles.claimed}>✓</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('Giriş takvimini aç')} onPress={openDailyCalendar} style={styles.go}>
+              <Text style={styles.claimed}>✓</Text>
+            </Pressable>
           ) : (
-            <SmallReward
-              label={t('Al')}
-              disabled={busy}
-              onPress={() =>
-                act('claim_daily_reward', {}, (r) => {
-                  const x = r as { day: number; gold: number };
-                  return t('Seri {n}. gün · +{g} altın', { n: x.day, g: formatGold(x.gold) });
-                })
-              }
-            />
+            <SmallReward label={t('Al')} disabled={busy} onPress={openDailyCalendar} />
           )}
         </View>
 
@@ -139,14 +113,6 @@ export function QuestsPanel({ data, busy, act, now }: { data: Quests | null; bus
   );
 }
 
-function RewardButton({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
-  return (
-    <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.reward, disabled && { opacity: 0.5 }]}>
-      <Text style={styles.rewardText}>{label}</Text>
-    </Pressable>
-  );
-}
-
 function SmallReward({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
   return (
     <Pressable
@@ -160,33 +126,13 @@ function SmallReward({ label, onPress, disabled }: { label: string; onPress: () 
   );
 }
 
-function GoButton({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.goWide}>
-      <Text style={{ color: colors.xp, fontWeight: '800' }}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   bold: { color: colors.text, fontSize: 13, fontWeight: '700' },
   muted: { color: colors.muted, fontSize: 12 },
   small: { color: colors.faint, fontSize: 11 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dots: { flexDirection: 'row', gap: 4 },
-  dot: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.line, borderWidth: 1, borderColor: 'transparent' },
   claimed: { color: colors.friend, fontWeight: '900', fontSize: 16, width: 44, textAlign: 'center' },
   go: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  goWide: { minHeight: 44, borderRadius: 12, borderWidth: 2, borderColor: colors.xp, alignItems: 'center', justifyContent: 'center' },
-  reward: {
-    minHeight: 44,
-    borderRadius: 12,
-    backgroundColor: colors.gold,
-    borderBottomWidth: 4,
-    borderBottomColor: colors.goldDark,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   small_reward: {
     minWidth: 52,
     minHeight: 40,

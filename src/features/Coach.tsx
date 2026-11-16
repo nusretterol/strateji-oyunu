@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, usePathname, type Href } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Animated, Easing, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { GameButton } from '@/components/ui';
@@ -14,6 +14,19 @@ type Step = { step: number; title: string; hint: string; gold: number; route: st
 
 const WELCOME_KEY = 'coach_welcome_seen_v1';
 
+// Hoş geldin ekranı açık mı (giriş takvimi bunun kapanmasını bekler)
+let welcomeOpen = false;
+const welcomeListeners = new Set<() => void>();
+export function useWelcomeVisible() {
+  return useSyncExternalStore(
+    (l) => {
+      welcomeListeners.add(l);
+      return () => welcomeListeners.delete(l);
+    },
+    () => welcomeOpen,
+  );
+}
+
 // Yeni oyuncu rehberi: her ekranın köşesinde sıradaki adımı gösterir, oraya götürür, bitince ödülü verdirir.
 export function Coach() {
   const { player, refresh } = useGame();
@@ -24,6 +37,10 @@ export function Coach() {
   const [msg, setMsg] = useState<string | null>(null);
   const [welcome, setWelcome] = useState(false);
   const pulse = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    welcomeOpen = welcome;
+    welcomeListeners.forEach((l) => l());
+  }, [welcome]);
 
   // Oyuncunun durumu değişince (çalıştı, vurdu, gitti…) adımları yeniden sor
   const key = player ? `${player.xp}|${player.level}|${player.money}|${player.gold}|${player.region_id}|${player.factory_id}|${player.energy}` : '';
@@ -74,6 +91,8 @@ export function Coach() {
   const route = needsJob ? '/pazar' : current.route;
   const hint = needsJob ? t('Önce Ekonomi ekranında bir fabrikada işe gir, sonra Ana üste "Çalış" de.') : t(current.hint);
   const here = pathname === route;
+  // Diğer ekranlarda (ör. harita) içeriği kapatmasın: yalnız ana üste ve adımın yapıldığı ekranda görünür
+  if (pathname !== '/' && !here) return null;
 
   async function claim() {
     if (!current) return;

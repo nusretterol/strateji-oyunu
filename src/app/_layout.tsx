@@ -13,6 +13,7 @@ import { Rail } from '@/components/Rail';
 import { Announcements } from '@/features/Announcements';
 import { AwayReport } from '@/features/AwayReport';
 import { Coach } from '@/features/Coach';
+import { DailyCalendar } from '@/features/DailyCalendar';
 import { CreateCharacterScreen } from '@/features/CreateCharacterScreen';
 import { LoginScreen } from '@/features/LoginScreen';
 import { SetPasswordScreen } from '@/features/SetPasswordScreen';
@@ -97,6 +98,7 @@ function Gate() {
         <Coach />
         <AwayReport />
         <Announcements />
+        <DailyCalendar />
       </View>
     </View>
   );

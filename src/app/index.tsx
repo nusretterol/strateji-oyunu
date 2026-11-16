@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
+import { onDailyClaimed } from '@/features/DailyCalendar';
 import { EventBanner } from '@/features/EventBanner';
 import { HeadlineTicker, type Headline } from '@/features/Headlines';
 import { ChatCard, FrontCard, MarketCard, RegionCard, type HomeOverview } from '@/features/HomeWidgets';
@@ -11,7 +12,8 @@ import { QuestsPanel, type Quests } from '@/features/QuestsPanel';
 import { GameButton, Panel, PanelTitle, ProgressBar } from '@/components/ui';
 import { formatAmount, formatGold } from '@/game/format';
 import { errorText, isPremium, useGame } from '@/game/GameProvider';
-import { perkNames, resourceNames, resourceUnits, type ResourceKey } from '@/game/types';
+import { humanDuration, perkQuote } from '@/game/perkQuote';
+import { perkNames, resourceNames, resourceUnits, type PerkTraining, type ResourceKey } from '@/game/types';
 import { formatDuration, useNow } from '@/game/useNow';
 import { t } from '@/i18n';
 import { supabase } from '@/lib/supabase';
@@ -47,6 +49,8 @@ export default function AnaUs() {
       });
     }, [loadQuests, loadHome]),
   );
+  // Giriş takviminden ödül alınınca görev paneli güncellenir
+  useEffect(() => onDailyClaimed(loadQuests), [loadQuests]);
 
   // Görev ve rehber ödülleri için ortak çağrı
   const act = useCallback(
@@ -116,6 +120,18 @@ export default function AnaUs() {
     await Promise.all([refresh(), loadHome(), loadQuests()]);
   }
 
+  async function startPerk(p: PerkTraining['perk'], paidWith: 'money' | 'gold') {
+    setBusy(true);
+    const { error } = await supabase.rpc('start_perk', { p_perk: p, p_paid_with: paidWith });
+    setBusy(false);
+    if (error) {
+      setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
+      return;
+    }
+    setToast({ id: Date.now(), text: t('{p} eğitimi başladı', { p: perkNames[p] }), tone: 'reward' });
+    await Promise.all([refresh(), loadQuests()]);
+  }
+
   async function rush() {
     setBusy(true);
     const { data, error } = await supabase.rpc('rush_perk');
@@ -151,30 +167,19 @@ export default function AnaUs() {
               <Stat label={t('Eğitim')} value={player.education} />
               <Stat label={t('Dayanık.')} value={player.endurance} />
             </View>
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              <Pressable accessibilityRole="button" accessibilityLabel={t('Seviye sıralaması')} onPress={() => router.push('/siralama?k=level' as Href)} style={styles.chipLink}>
-                <Text style={[styles.rankNum, { color: colors.xp }]}>#{home?.ranks.level ?? '…'}</Text>
-                <Text style={styles.small}>{t('Seviye')}</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel={t('Hasar sıralaması')} onPress={() => router.push('/siralama?k=damage' as Href)} style={styles.chipLink}>
-                <Text style={[styles.rankNum, { color: colors.enemy }]}>#{home?.ranks.damage ?? '…'}</Text>
-                <Text style={styles.small}>{t('Hasar')}</Text>
-              </Pressable>
+            <View style={styles.power} accessibilityLabel={t('Savaş gücü')}>
+              <Text style={styles.powerLabel}>⚔ {t('Savaş gücü')}</Text>
+              <Text style={styles.powerValue}>{home ? formatGold(home.per_10) : '…'}</Text>
+              <Text style={styles.small}>{t('10 enerjiyle verdiğin hasar')}</Text>
             </View>
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              <Pressable accessibilityRole="button" onPress={() => router.push('/turnuva' as Href)} style={styles.chipLink}>
-                <Text style={[styles.small, { color: colors.gold, fontWeight: '800' }]}>🏆 {t('Turnuva')}</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => router.push('/basarimlar' as Href)} style={styles.chipLink}>
-                <Text style={[styles.small, { color: colors.xp, fontWeight: '800' }]}>🎖 {t('Başarımlar')}</Text>
-              </Pressable>
+            <View style={styles.links}>
+              <ShortLink icon="🏆" label={t('Turnuva')} color={colors.gold} onPress={() => router.push('/turnuva' as Href)} />
+              <ShortLink icon="🎖" label={t('Başarımlar')} color={colors.xp} onPress={() => router.push('/basarimlar' as Href)} />
             </View>
-            <Pressable accessibilityRole="button" onPress={() => router.push('/gazete' as Href)} style={[styles.chipLink, { flex: 0 }]}>
-              <Text style={[styles.small, { color: colors.money, fontWeight: '800' }]}>📰 {t('Gazete')}</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => router.push('/ayarlar' as Href)} style={[styles.chipLink, { flex: 0 }]}>
-              <Text style={[styles.small, { color: colors.muted, fontWeight: '800' }]}>⚙ {t('Ayarlar')}</Text>
-            </Pressable>
+            <View style={styles.links}>
+              <ShortLink icon="📰" label={t('Gazete')} color={colors.money} onPress={() => router.push('/gazete' as Href)} />
+              <ShortLink icon="⚙" label={t('Ayarlar')} color={colors.muted} onPress={() => router.push('/ayarlar' as Href)} />
+            </View>
             <Pressable accessibilityRole="button" onPress={signOut} style={{ marginTop: 'auto', minHeight: 44, justifyContent: 'center' }}>
               <Text style={{ color: colors.faint, fontSize: 12 }}>{t('Çıkış yap')}</Text>
             </Pressable>
@@ -196,10 +201,39 @@ export default function AnaUs() {
             ) : perk ? (
               <GameButton tone="xp" label={t('Eğitim bitti · Topla')} onPress={refresh} />
             ) : (
-              <Pressable accessibilityRole="button" onPress={() => router.navigate('/statlar')} style={styles.empty}>
-                <Text style={styles.muted}>{t('Şu an eğitim yok.')}</Text>
-                <Text style={[styles.bold, { color: colors.xp }]}>{t('Stat başlat ›')}</Text>
-              </Pressable>
+              <View style={{ gap: 6 }}>
+                {(['strength', 'education', 'endurance'] as const).map((p) => {
+                  const edu = region?.education_index ?? 5;
+                  const money = perkQuote(player[p] + 1, edu, 'money', isPremium(player), config);
+                  const gold = perkQuote(player[p] + 1, edu, 'gold', isPremium(player), config);
+                  return (
+                    <View key={p} style={styles.perkRow}>
+                      <Pressable accessibilityRole="button" accessibilityHint={t('Statlar ekranını aç')} onPress={() => router.navigate('/statlar')} style={{ width: 92 }}>
+                        <Text style={styles.bold} numberOfLines={1}>
+                          {perkNames[p]}
+                        </Text>
+                        <Text style={styles.small}>
+                          {player[p]} → {player[p] + 1}
+                        </Text>
+                      </Pressable>
+                      <QuickButton
+                        label={`${humanDuration(money.seconds)} · ${formatAmount(money.money)}`}
+                        a11y={t('{p} eğitimini parayla başlat', { p: perkNames[p] })}
+                        color={colors.friend}
+                        disabled={busy || player.money < money.money}
+                        onPress={() => startPerk(p, 'money')}
+                      />
+                      <QuickButton
+                        label={`${humanDuration(gold.seconds)} · ${formatGold(gold.gold)} ${t('altın')}`}
+                        a11y={t('{p} eğitimini altınla başlat', { p: perkNames[p] })}
+                        color={colors.gold}
+                        disabled={busy || player.gold < gold.gold}
+                        onPress={() => startPerk(p, 'gold')}
+                      />
+                    </View>
+                  );
+                })}
+              </View>
             )}
             <View style={{ flex: 1 }} />
             {workplace ? (
@@ -257,11 +291,20 @@ export default function AnaUs() {
             </Pressable>
           </Panel>
 
-          <QuestsPanel data={quests} busy={busy} act={act} now={now} />
+          <QuestsPanel
+            data={quests}
+            busy={busy}
+            act={act}
+            now={now}
+            header={
+              home ? (
+                <FrontCard front={home.front} per10={home.per_10} energy={player.energy} step={workEnergy} now={now} busy={busy} onHit={hit} style={{ flex: 0, minHeight: 0 }} />
+              ) : null
+            }
+          />
         </View>
         {home ? (
           <View style={styles.strip}>
-            <FrontCard front={home.front} per10={home.per_10} energy={player.energy} step={workEnergy} now={now} busy={busy} onHit={hit} />
             <RegionCard region={home.region} />
             <MarketCard market={home.market} />
             <ChatCard chat={home.chat} online={home.online} />
@@ -274,7 +317,34 @@ export default function AnaUs() {
   );
 }
 
-// Dil seçimi: Türkçe / English
+// Profil kartındaki kısayol (simge ve yazı tek satırda, sığmazsa küçülür)
+function ShortLink({ icon, label, color, onPress }: { icon: string; label: string; color: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.chipLink}>
+      <Text style={[styles.small, { color, fontWeight: '800' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+        {icon} {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+// Stat eğitimini ana üsten tek dokunuşla başlatan küçük düğme
+function QuickButton({ label, a11y, color, disabled, onPress }: { label: string; a11y: string; color: string; disabled: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.quick, { borderColor: disabled ? colors.line : color }, pressed && { opacity: 0.7 }]}>
+      <Text style={[styles.quickText, { color: disabled ? colors.muted : color }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 function Stat({ label, value }: { label: string; value: number }) {
   return (
     <View style={styles.stat}>
@@ -290,8 +360,14 @@ const styles = StyleSheet.create({
   muted: { color: colors.muted, fontSize: 12 },
   bold: { color: colors.text, fontSize: 14, fontWeight: '700' },
   small: { color: colors.faint, fontSize: 11 },
-  chipLink: { flex: 1, minHeight: 48, borderRadius: 8, backgroundColor: colors.panelAlt, alignItems: 'center', justifyContent: 'center' },
-  rankNum: { fontSize: 16, fontWeight: '900' },
+  chipLink: { flex: 1, minHeight: 44, borderRadius: 8, backgroundColor: colors.panelAlt, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  links: { flexDirection: 'row', gap: 6 },
+  power: { backgroundColor: colors.panelAlt, borderRadius: 10, paddingVertical: 6, paddingHorizontal: 10, gap: 1 },
+  powerLabel: { color: colors.enemy, fontSize: 11, fontWeight: '800' },
+  powerValue: { color: colors.text, fontSize: 20, fontWeight: '900' },
+  perkRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  quick: { flex: 1, minHeight: 44, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  quickText: { fontSize: 12, fontWeight: '800' },
   strip: { flexDirection: 'row', gap: 10 },
   autoRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 },
   switch: { width: 44, height: 26, borderRadius: 13, backgroundColor: colors.line, padding: 3, alignItems: 'flex-start', justifyContent: 'center' },

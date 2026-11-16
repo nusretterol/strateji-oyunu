@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { GameButton } from '@/components/ui';
@@ -10,6 +10,24 @@ import { supabase } from '@/lib/supabase';
 import { colors, radius } from '@/theme';
 
 export type Announcement = { id: number; title: string; body: string; at: string };
+
+// Duyuru penceresi açık mı (giriş takvimi bunun kapanmasını bekler)
+let newsVisible = false;
+const newsListeners = new Set<() => void>();
+function setNewsVisible(v: boolean) {
+  if (newsVisible === v) return;
+  newsVisible = v;
+  newsListeners.forEach((l) => l());
+}
+export function useAnnouncementsVisible() {
+  return useSyncExternalStore(
+    (l) => {
+      newsListeners.add(l);
+      return () => newsListeners.delete(l);
+    },
+    () => newsVisible,
+  );
+}
 
 // Açılışta okunmamış duyurular ve güncelleme notları. "Sen yokken" penceresi kapanınca açılır.
 export function Announcements() {
@@ -38,7 +56,12 @@ export function Announcements() {
     if (newest) await supabase.rpc('mark_announcements_seen', { p_id: newest });
   }
 
-  if (items.length === 0 || awayOpen) return null;
+  const open = items.length > 0;
+  useEffect(() => {
+    setNewsVisible(open);
+  }, [open]);
+
+  if (!open || awayOpen) return null;
   return (
     <Modal visible transparent animationType="fade" supportedOrientations={['landscape', 'portrait']} onRequestClose={close}>
       <View style={styles.backdrop}>

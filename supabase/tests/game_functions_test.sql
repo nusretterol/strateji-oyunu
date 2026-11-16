@@ -1419,4 +1419,40 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002
 select public.unregister_push_token('ExponentPushToken[abcdefghij123456]');
 reset role;
 select count(*) = 0 as anahtar_silindi from public.push_tokens;
+-- 35) 30 günlük giriş takvimi: gün atlanınca sıfırlanmaz, 7. gün sandık, 30'dan sonra başa döner; seri 7'de kesilmez
+reset role;
+update public.daily_rewards set cal_day = 5, streak = 12, last_claim_date = (now() at time zone 'Europe/Istanbul')::date - 3
+  where player_id = '00000000-0000-0000-0000-000000000002';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select (public.daily_calendar()->>'day')::int = 6 as takvim_gun_atlayinca_devam, (public.daily_calendar()->>'claimed_today')::boolean = false as bugun_alinmadi;
+select jsonb_array_length(public.daily_calendar()->'rewards') = 30 as otuz_gun;
+select (r->>'day')::int = 6 as alinan_gun, (r->>'streak')::int = 1 as seri_kirildi from public.claim_daily_reward() r;
+select (public.daily_calendar()->>'claimed_today')::boolean as bugun_alindi;
+do $$ begin
+  perform public.claim_daily_reward();
+  raise exception 'HATA: aynı gün iki kez ödül alındı';
+exception when others then
+  if sqlerrm <> 'bugünün ödülü alındı' then raise; end if;
+end $$;
+reset role;
+update public.daily_rewards set cal_day = 6, streak = 40, last_claim_date = (now() at time zone 'Europe/Istanbul')::date - 1
+  where player_id = '00000000-0000-0000-0000-000000000002';
+select gold as altin_once from public.players where nickname = 'Isci' \gset
+set role authenticated;
+select (r->>'chest')::boolean as sandik, (r->>'streak')::int = 41 as seri_7de_kesilmez from public.claim_daily_reward() r;
+reset role;
+select (select gold from public.players where nickname = 'Isci') - :altin_once = (select gold from public.login_calendar where day = 7) as sandik_altini;
+update public.daily_rewards set cal_day = 30, last_claim_date = (now() at time zone 'Europe/Istanbul')::date - 1
+  where player_id = '00000000-0000-0000-0000-000000000002';
+set role authenticated;
+select (r->>'day')::int = 1 as basa_dondu from public.claim_daily_reward() r;
+reset role;
+update public.daily_rewards set cal_day = 29, last_claim_date = (now() at time zone 'Europe/Istanbul')::date - 1
+  where player_id = '00000000-0000-0000-0000-000000000002';
+update public.players set premium_until = null where nickname = 'Isci';
+set role authenticated;
+select (r->>'premium_days')::int = 3 as otuzuncu_gun_premium from public.claim_daily_reward() r;
+reset role;
+select premium_until > now() + interval '2 days' as premium_verildi from public.players where nickname = 'Isci';
 \echo 'TESTLER TAMAM'

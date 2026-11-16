@@ -3,6 +3,7 @@ import { router, usePathname, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { officeName, type Office } from '@/features/GovernmentTab';
 import { timeAgo } from '@/features/Headlines';
 import { formatGold } from '@/game/format';
 import { perkNames, resourceNames, type PerkTraining, type ResourceKey } from '@/game/types';
@@ -100,6 +101,23 @@ export function notificationText(n: Item): { text: string; icon: keyof typeof Io
       return { text: t('{p} kasasından ödeme aldın · {m} para · {g} altın', { p: String(p.party ?? ''), m: formatGold(p.money), g: formatGold(p.gold) }), icon: 'wallet', color: colors.money };
     case 'army_rank':
       return { text: t('{a} ordusunda yeni rütben: {r}', { a: String(p.army ?? ''), r: t(['', 'Er', 'Çavuş', 'Teğmen', 'Yüzbaşı', 'Albay'][Number(p.rank)] ?? '') }), icon: 'star', color: colors.xp };
+    case 'office_appointed':
+      return {
+        text: t('{s} hükümetinde yeni görevin: {o}', { s: trName(String(p.state ?? '')), o: officeName(p.office as Office) + (p.region ? ` · ${String(p.region)}` : '') }),
+        icon: 'briefcase',
+        color: colors.gold,
+      };
+    case 'office_removed':
+      return {
+        text:
+          p.reason === 'leader_changed'
+            ? t('Lider değişti, {o} görevin sona erdi.', { o: officeName(p.office as Office) })
+            : p.reason === 'region_lost'
+              ? t('{r} başka devlete geçti, valiliğin sona erdi.', { r: String(p.region ?? '') })
+              : t('{o} görevinden alındın.', { o: officeName(p.office as Office) }),
+        icon: 'briefcase',
+        color: colors.enemy,
+      };
     case 'article_new':
       return { text: t('{p} yeni makale yayımladı: {t}', { p: String(p.paper ?? ''), t: String(p.title ?? '') }), icon: 'newspaper', color: colors.money };
     case 'article_comment':

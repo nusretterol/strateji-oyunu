@@ -7,6 +7,7 @@ import { SelectField } from '@/components/SelectField';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { GameButton, Loading, Panel, PanelTitle } from '@/components/ui';
 import { DiplomacyTab } from '@/features/DiplomacyTab';
+import { GovernmentTab, type Government } from '@/features/GovernmentTab';
 import { devColor } from '@/game/devScore';
 import { formatGold } from '@/game/format';
 import { resourceColors } from '@/game/resourceColors';
@@ -86,8 +87,8 @@ type Politics = {
   costs: { war_gold: number; build_gold: number; build_ore: number; develop_gold: number };
 };
 
-type Tab = 'devlet' | 'secim' | 'parti' | 'diplomasi';
-const tabLabels: Record<Tab, string> = { devlet: 'Devlet ve kanunlar', secim: 'Seçimler', parti: 'Partiler', diplomasi: 'Diplomasi' };
+type Tab = 'devlet' | 'hukumet' | 'secim' | 'parti' | 'diplomasi';
+const tabLabels: Record<Tab, string> = { devlet: 'Devlet ve kanunlar', hukumet: 'Hükümet', secim: 'Seçimler', parti: 'Partiler', diplomasi: 'Diplomasi' };
 const lawKinds: { key: LawKind; label: string }[] = [
   { key: 'war', label: 'Savaş ilanı' },
   { key: 'tax', label: 'Vergi' },
@@ -111,13 +112,15 @@ export default function Siyaset() {
   const now = useNow();
   const [tab, setTab] = useState<Tab>('devlet');
   const [data, setData] = useState<Politics | null>(null);
+  const [gov, setGov] = useState<Government | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<ToastMsg | null>(null);
   const clearToast = useCallback(() => setToast(null), []);
 
   const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
-    const { data: d, error } = await supabase.rpc('politics_overview');
+    const [{ data: d, error }, g] = await Promise.all([supabase.rpc('politics_overview'), supabase.rpc('government_overview')]);
+    if (g.data) setGov(g.data as Government);
     setFailed(!!error);
     if (error) {
       setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
@@ -159,7 +162,7 @@ export default function Siyaset() {
         title={t('Siyaset')}
         subtitle={data?.state ? t('{s} · Başkan {p}', { s: trName(data.state.name), p: data.state.president ?? t('yok') }) : t('Devletsiz bölge')}>
         <View style={styles.tabs}>
-          {(['devlet', 'secim', 'parti', 'diplomasi'] as const).map((tb) => {
+          {(['devlet', 'hukumet', 'secim', 'parti', 'diplomasi'] as const).map((tb) => {
             const badge = tb === 'devlet' ? openVotes : tb === 'secim' ? openElections : 0;
             return (
               <Pressable
@@ -185,7 +188,9 @@ export default function Siyaset() {
             <Text style={styles.muted}>{t('Siyasete katılmak için bir devletin iline taşınıp orada ikamet etmelisin (Harita).')}</Text>
           </Panel>
         ) : tab === 'devlet' ? (
-          <StateTab data={data} busy={busy} now={now} run={run} />
+          <StateTab data={data} powers={gov?.my_powers ?? []} busy={busy} now={now} run={run} />
+        ) : tab === 'hukumet' ? (
+          <GovernmentTab gov={gov} busy={busy} run={run} money={Number(player.money)} gold={Number(player.gold)} />
         ) : tab === 'secim' ? (
           <ElectionTab data={data} busy={busy} now={now} run={run} />
         ) : tab === 'diplomasi' ? (
@@ -201,7 +206,7 @@ export default function Siyaset() {
 
 type Run = (fn: string, args: Record<string, unknown>, ok: (d: unknown) => string) => Promise<boolean>;
 
-function StateTab({ data, busy, now, run }: { data: Politics; busy: boolean; now: number; run: Run }) {
+function StateTab({ data, powers, busy, now, run }: { data: Politics; powers: string[]; busy: boolean; now: number; run: Run }) {
   const st = data.state!;
   const budget = Object.entries(st.budget).filter(([, v]) => Number(v) > 0);
   return (
@@ -255,7 +260,7 @@ function StateTab({ data, busy, now, run }: { data: Politics; busy: boolean; now
       </View>
 
       <View style={{ flex: 1, gap: 10 }}>
-        {data.can_legislate ? <ProposeLaw data={data} busy={busy} run={run} /> : null}
+        {data.can_legislate || powers.some((p) => lawKinds.some((k) => k.key === p)) ? <ProposeLaw data={data} powers={data.can_legislate ? null : powers} busy={busy} run={run} /> : null}
         <Panel>
           <PanelTitle>{t('Kanunlar')}</PanelTitle>
           {!data.can_legislate ? (
@@ -322,8 +327,10 @@ function Chip({ label, active, color = colors.gold, onPress }: { label: string; 
   );
 }
 
-function ProposeLaw({ data, busy, run }: { data: Politics; busy: boolean; run: Run }) {
-  const [kind, setKind] = useState<LawKind>('tax');
+// powers: milletvekili/lider değilse bakan ya da valinin önerebildiği türler (null = hepsi)
+function ProposeLaw({ data, powers, busy, run }: { data: Politics; powers: string[] | null; busy: boolean; run: Run }) {
+  const kinds = powers ? lawKinds.filter((k) => powers.includes(k.key)) : lawKinds;
+  const [kind, setKind] = useState<LawKind>(kinds[0]?.key ?? 'tax');
   const [region, setRegion] = useState<number | null>(null);
   const [pct, setPct] = useState(data.state?.tax_pct ?? 10);
   const [index, setIndex] = useState<'health' | 'education' | 'military' | 'development'>('health');
@@ -358,7 +365,7 @@ function ProposeLaw({ data, busy, run }: { data: Politics; busy: boolean; run: R
                 : kind === 'gov_form'
                   ? { form }
                   : { nickname, item, amount };
-    run('propose_law', { p_kind: kind, p_params: params }, () => t('Kanun önerildi, oylamada'));
+    run('propose_law', { p_kind: kind, p_params: params }, () => (powers ? t('Görev yetkinle kanun hemen sonuçlandı') : t('Kanun önerildi, oylamada')));
   }
 
   return (
@@ -367,7 +374,7 @@ function ProposeLaw({ data, busy, run }: { data: Politics; busy: boolean; run: R
       <SelectField
         label={t('Kanun türü')}
         value={kind}
-        options={lawKinds.map((k) => ({ key: k.key, label: t(k.label), color: k.key === 'war' ? colors.enemy : undefined }))}
+        options={kinds.map((k) => ({ key: k.key, label: t(k.label), color: k.key === 'war' ? colors.enemy : undefined }))}
         onChange={(k) => {
           setKind(k);
           setRegion(null);

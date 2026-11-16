@@ -1319,7 +1319,7 @@ do $$ begin
   perform public.propose_law('tax', '{"pct": 5}'::jsonb);
   raise exception 'HATA: diktatörlükte milletvekili kanun önerdi';
 exception when others then
-  if sqlerrm <> 'kanunu milletvekilleri ve başkan önerir' then raise; end if;
+  if sqlerrm <> 'kanunu milletvekilleri, başkan ve bakanlar önerir' then raise; end if;
 end $$;
 -- Diktatör demokrasiye döner
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
@@ -1455,4 +1455,73 @@ set role authenticated;
 select (r->>'premium_days')::int = 3 as otuzuncu_gun_premium from public.claim_daily_reward() r;
 reset role;
 select premium_until > now() + interval '2 days' as premium_verildi from public.players where nickname = 'Isci';
+-- 36) Hükümet: bakan ve vali atama, yetkiler, bağış, maaş, lider değişince görevlerin düşmesi
+reset role;
+select id as okur1 from public.players where nickname = 'Okur1' \gset
+select id as okur2 from public.players where nickname = 'Okur2' \gset
+delete from public.parliament_seats where player_id in (:'okur1', :'okur2');
+update public.laws set status = 'rejected' where status = 'voting';
+update public.players set muted_until = null, banned_until = null where id in (:'okur1', :'okur2');
+select private.change_balance(:'okur2', 'gold', 1000, 'test');
+select private.change_item(:'okur2', 'ore', 6000, 'test');
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'okur1', false);
+do $$ begin
+  perform public.appoint_minister('economy', 'Okur2');
+  raise exception 'HATA: lider olmayan bakan atadı';
+exception when others then
+  if sqlerrm <> 'yalnız devlet lideri atama yapar' then raise; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.appoint_minister('economy', 'Okur1');
+select public.appoint_governor((select id from public.regions where name = 'Bursa'), 'Okur2');
+do $$ begin
+  perform public.appoint_minister('foreign', 'Okur2');
+  raise exception 'HATA: bir oyuncuya iki görev verildi';
+exception when others then
+  if sqlerrm <> 'bu oyuncunun zaten bir görevi var' then raise; end if;
+end $$;
+-- Ekonomi bakanı vergi kanununu oylamasız geçirir, savaş ilan edemez
+select set_config('request.jwt.claim.sub', :'okur1', false);
+select (public.government_overview()->'my_office'->>'office') = 'economy' as bakan_gorunur;
+select public.propose_law('tax', '{"pct": 7}'::jsonb) as vergi_kanunu \gset
+select status = 'passed' as bakan_vergi_aninda from public.laws where id = :vergi_kanunu;
+do $$ begin
+  perform public.propose_law('war', jsonb_build_object('region_id', (select id from public.regions where name = 'Edirne')));
+  raise exception 'HATA: ekonomi bakanı savaş önerdi';
+exception when others then
+  if sqlerrm <> 'bu kanunu önermeye yetkin yok' then raise; end if;
+end $$;
+-- Bütçeye bağış (vali Okur2): altın ve maden
+select set_config('request.jwt.claim.sub', :'okur2', false);
+select public.donate_to_state('gold', 500) = 500 as altin_bagis;
+select public.donate_to_state('ore', 5800) = 5800 as maden_bagis;
+select (public.government_overview()->'budget'->>'gold')::numeric >= 500 as butcede_altin,
+       jsonb_array_length(public.government_overview()->'top_donors') >= 1 as bagiscilar;
+do $$ begin
+  perform public.donate_to_state('gold', 999999);
+  raise exception 'HATA: bakiyeden fazla bağış yapıldı';
+exception when others then
+  if sqlerrm <> 'yetersiz bakiye' then raise; end if;
+end $$;
+-- Vali kendi ilinde binayı oylamasız yaptırır, başka ilde yetkisi yok
+select public.propose_law('build', jsonb_build_object('region_id', (select id from public.regions where name = 'Bursa'), 'index', 'health')) as bina_kanunu \gset
+select status, note from public.laws where id = :bina_kanunu;
+select status = 'passed' as vali_bina_aninda from public.laws where id = :bina_kanunu;
+do $$ begin
+  perform public.propose_law('build', jsonb_build_object('region_id', (select id from public.regions where name = 'İstanbul'), 'index', 'health'));
+  raise exception 'HATA: vali başka ilde bina yaptırdı';
+exception when others then
+  if sqlerrm <> 'vali yalnız kendi ilinde yetkilidir' then raise; end if;
+end $$;
+-- Maaş: bir gün içinde bir kez
+reset role;
+select private.pay_office_salaries() >= 3 as maaslar_odendi;
+select private.pay_office_salaries() = 0 as ikinci_odeme_yok;
+select count(*) = 1 as vali_maasi from public.ledger where player_id = :'okur2' and reason = 'office_salary';
+-- Lider değişince bakan ve vali görevden düşer
+update public.states set leader_id = null where name = 'Türkiye';
+select not exists (select 1 from public.state_offices) and not exists (select 1 from public.regions where governor_id is not null) as gorevler_dustu;
+select count(*) >= 2 as gorev_bildirimi from public.notifications where kind = 'office_removed';
+update public.states set leader_id = '00000000-0000-0000-0000-000000000002' where name = 'Türkiye';
 \echo 'TESTLER TAMAM'

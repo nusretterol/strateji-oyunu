@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Burst } from '@/components/Effects';
 import { GameButton } from '@/components/ui';
 import { useAnnouncementsVisible } from '@/features/Announcements';
 import { useAwayVisible } from '@/features/AwayReport';
@@ -53,6 +54,8 @@ export function DailyCalendar() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Ödül alınınca ortadan saçılan altınlar (sandıkta daha büyük patlama)
+  const [burst, setBurst] = useState<{ id: number; chest: boolean } | null>(null);
   const playerId = player?.id;
 
   const load = useCallback(async (auto: boolean) => {
@@ -83,6 +86,7 @@ export function DailyCalendar() {
     setAutoOpen(false);
     setResult(null);
     setError(null);
+    setBurst(null);
   }
 
   async function claim() {
@@ -96,6 +100,7 @@ export function DailyCalendar() {
     }
     const r = data as { day: number; money: number; gold: number; premium_days: number; chest: boolean };
     playSound(r.chest ? 'levelup' : 'reward');
+    setBurst({ id: Date.now(), chest: r.chest });
     const parts = [`+${formatAmount(r.money)} ${t('para')}`, `+${formatGold(r.gold)} ${t('altın')}`];
     if (r.premium_days > 0) parts.push(t('+{d} gün premium', { d: r.premium_days }));
     setResult(t('{n}. gün ödülü alındı', { n: r.day }) + ' · ' + parts.join(' · '));
@@ -163,6 +168,15 @@ export function DailyCalendar() {
             ) : null}
             <GameButton tone={cal.claimed_today ? 'friend' : 'xp'} style={{ flex: 1 }} label={cal.claimed_today ? t('Tamam') : t('Sonra')} onPress={close} />
           </View>
+          {burst ? (
+            <Burst
+              key={burst.id}
+              icons={burst.chest ? ['🪙', '💰', '✨', '⭐', '🎁'] : ['🪙', '✨']}
+              count={burst.chest ? 28 : 14}
+              radius={burst.chest ? 320 : 180}
+              size={burst.chest ? 32 : 24}
+            />
+          ) : null}
         </View>
       </View>
     </Modal>

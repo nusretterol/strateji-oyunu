@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { celebrateLevel } from '@/components/Effects';
 import type { PerkTraining, Player, Region } from '@/game/types';
 import { t, translateError } from '@/i18n';
 import { supabase } from '@/lib/supabase';
@@ -67,7 +68,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }
     const me = data as Player;
     // Seviye atlayınca fanfar
-    if (lastLevel.current && me && me.level > lastLevel.current) playSound('levelup');
+    if (lastLevel.current && me && me.level > lastLevel.current) {
+      playSound('levelup');
+      celebrateLevel(me.level);
+    }
     lastLevel.current = me?.level ?? 0;
     setPlayer(me);
     const [{ data: t }, { data: r }] = await Promise.all([

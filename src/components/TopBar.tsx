@@ -5,6 +5,7 @@ import { NotificationBell } from '@/features/Notifications';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ProgressBar } from '@/components/ui';
+import { FloatingDelta, useCountUp } from '@/components/Effects';
 import { formatAmount, formatGold } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { t } from '@/i18n';
@@ -19,6 +20,9 @@ export function TopBar({ title, subtitle, accent, wallet }: { title: string; sub
   const { config, refresh, player } = useGame();
   const staff = player?.role === 'admin' || player?.role === 'moderator';
   const missing = Math.max(0, wallet.energyMax - wallet.energy);
+  // Bakiye değişince sayarak artar/azalır, altında "+25.000" uçar
+  const money = useCountUp(wallet.money);
+  const gold = useCountUp(wallet.gold);
   const refillCost = Math.ceil(missing / 10) * (config.energy_refill_gold_per_10 ?? 1);
 
   // Enerjiyi altınla doldurur; önce bedeli sorar.
@@ -75,10 +79,12 @@ export function TopBar({ title, subtitle, accent, wallet }: { title: string; sub
       <NotificationBell />
       <ChatButton />
       <View style={styles.chip}>
-        <Text style={styles.chipText}>{formatAmount(wallet.money)}</Text>
+        <Text style={styles.chipText}>{formatAmount(Math.round(money))}</Text>
+        <FloatingDelta value={wallet.money} format={(n) => formatAmount(Math.round(n))} color={colors.friend} />
       </View>
       <View style={[styles.chip, { backgroundColor: colors.goldBg, paddingRight: 3 }]}>
-        <Text style={[styles.chipText, { color: colors.gold }]}>{formatGold(wallet.gold)} {t('altın')}</Text>
+        <Text style={[styles.chipText, { color: colors.gold }]}>{formatGold(Math.round(gold * 100) / 100)} {t('altın')}</Text>
+        <FloatingDelta value={wallet.gold} format={(n) => `${formatGold(Math.round(n * 100) / 100)} ${t('altın')}`} color={colors.gold} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('Altın satın al')}
@@ -131,6 +137,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
+    // Bakiye altında uçan "+25.000" yazıları ekran içeriğinin üstünde kalsın
+    zIndex: 5,
+    elevation: 5,
+    overflow: 'visible',
   },
   title: { color: colors.text, fontSize: 20, fontWeight: '800' },
   subtitle: { fontSize: 11, fontWeight: '600' },

@@ -9,6 +9,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from '
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
+import { LevelUpOverlay } from '@/components/Effects';
 import { Rail } from '@/components/Rail';
 import { Announcements } from '@/features/Announcements';
 import { AwayReport } from '@/features/AwayReport';
@@ -99,6 +100,7 @@ function Gate() {
         <AwayReport />
         <Announcements />
         <DailyCalendar />
+        <LevelUpOverlay />
       </View>
     </View>
   );

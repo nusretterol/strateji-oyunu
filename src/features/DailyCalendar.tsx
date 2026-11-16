@@ -6,7 +6,7 @@ import { GameButton } from '@/components/ui';
 import { useAnnouncementsVisible } from '@/features/Announcements';
 import { useAwayVisible } from '@/features/AwayReport';
 import { useWelcomeVisible } from '@/features/Coach';
-import { formatAmount, formatGold } from '@/game/format';
+import { formatAmount, formatGold, formatGoldInt } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { t } from '@/i18n';
 import { playSound } from '@/lib/sound';
@@ -102,7 +102,7 @@ export function DailyCalendar() {
     const r = data as { day: number; money: number; gold: number; premium_days: number; chest: boolean };
     playSound(r.chest ? 'levelup' : 'reward');
     setBurst({ id: Date.now(), chest: r.chest });
-    const parts = [`+${formatAmount(r.money)} ${t('para')}`, `+${formatGold(r.gold)} ${t('altın')}`];
+    const parts = [`+${formatAmount(r.money)} ${t('para')}`, `+${formatGoldInt(r.gold)} ${t('altın')}`];
     if (r.premium_days > 0) parts.push(t('+{d} gün premium', { d: r.premium_days }));
     setResult(t('{n}. gün ödülü alındı', { n: r.day }) + ' · ' + parts.join(' · '));
     claimedListeners.forEach((l) => l());
@@ -143,7 +143,7 @@ export function DailyCalendar() {
                   <Text style={styles.dayNum}>{r.day}</Text>
                   <Text style={styles.icon}>{done ? '✅' : r.chest ? '🎁' : '🪙'}</Text>
                   <Text style={[styles.amount, r.chest && { color: colors.gold }]} numberOfLines={1}>
-                    {formatGold(r.gold)} {t('altın')}
+                    {formatGoldInt(r.gold)} {t('altın')}
                   </Text>
                   <Text style={styles.sub} numberOfLines={1}>
                     {r.premium_days > 0 ? t('+{d} gün premium', { d: r.premium_days }) : formatAmount(r.money)}
@@ -162,7 +162,7 @@ export function DailyCalendar() {
               <GameButton
                 tone="gold"
                 style={{ flex: 2 }}
-                label={busy ? '…' : t('Al · +{g} altın · +{m} para', { g: formatGold(today.gold), m: formatAmount(today.money) })}
+                label={busy ? '…' : t('Al · +{g} altın · +{m} para', { g: formatGoldInt(today.gold), m: formatAmount(today.money) })}
                 onPress={claim}
                 disabled={busy}
               />

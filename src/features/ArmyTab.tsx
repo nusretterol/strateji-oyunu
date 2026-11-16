@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { GameButton, Panel, PanelTitle } from '@/components/ui';
-import { formatGold } from '@/game/format';
+import { formatGold, formatGoldInt } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import type { WarRow } from '@/game/types';
 import { t, trName } from '@/i18n';
@@ -143,7 +143,7 @@ export function ArmyTab({ wars, notify, onChanged }: { wars: WarRow[]; notify: N
           />
           <GameButton
             tone="gold"
-            label={t('Kur · {g} altın', { g: formatGold(data.create_gold) })}
+            label={t('Kur · {g} altın', { g: formatGoldInt(data.create_gold) })}
             onPress={async () => {
               if (await run('create_army', { p_name: name, p_description: desc }, t('{a} kuruldu, komutan sensin', { a: name.trim() }))) {
                 setName('');

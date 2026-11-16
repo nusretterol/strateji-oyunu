@@ -5,7 +5,7 @@ import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, View }
 
 import { officeName, type Office } from '@/features/GovernmentTab';
 import { timeAgo } from '@/features/Headlines';
-import { formatGold } from '@/game/format';
+import { formatGold, formatGoldInt } from '@/game/format';
 import { perkNames, resourceNames, type PerkTraining, type ResourceKey } from '@/game/types';
 import { t, translateTitle, trName } from '@/i18n';
 import { supabase } from '@/lib/supabase';
@@ -29,7 +29,7 @@ export function notificationText(n: Item): { text: string; icon: keyof typeof Io
         ? { text: t('{r} savaşını kazandınız! Senin hasarın: {d}', { r: region, d: formatGold(p.damage) }), icon: 'trophy', color: colors.gold }
         : { text: t('{r} savaşını kaybettiniz. Senin hasarın: {d}', { r: region, d: formatGold(p.damage) }), icon: 'flag', color: colors.enemy };
     case 'war_reward':
-      return { text: t('{r} savaşında en çok vuranlar arasında {k}. oldun · +{g} altın', { r: region, k: p.rank, g: formatGold(p.gold) }), icon: 'medal', color: colors.gold };
+      return { text: t('{r} savaşında en çok vuranlar arasında {k}. oldun · +{g} altın', { r: region, k: p.rank, g: formatGoldInt(p.gold) }), icon: 'medal', color: colors.gold };
     case 'war_attacked':
       return {
         text: p.kind === 'revolution' ? t('{r} ilinde devrim başladı! Devletini savun.', { r: region }) : t('{r} iline saldırı var! Cepheye koş.', { r: region }),
@@ -52,14 +52,14 @@ export function notificationText(n: Item): { text: string; icon: keyof typeof Io
       return { text: t('{s} eğitimin bitti · Sv {l}', { s: perkNames[p.stat as PerkTraining['perk']] ?? '', l: p.level }), icon: 'barbell', color: colors.xp };
     case 'tournament_reward':
       return {
-        text: t('Haftalık turnuva: {c} kategorisinde {k}. oldun · +{g} altın', { c: t(catNames[String(p.category)] ?? String(p.category)), k: p.rank, g: formatGold(p.gold) }),
+        text: t('Haftalık turnuva: {c} kategorisinde {k}. oldun · +{g} altın', { c: t(catNames[String(p.category)] ?? String(p.category)), k: p.rank, g: formatGoldInt(p.gold) }),
         icon: 'trophy',
         color: colors.gold,
       };
     case 'article_reward':
-      return { text: t('Makalen {l} beğeniye ulaştı · +{g} altın: {t}', { l: p.likes, g: formatGold(p.gold), t: String(p.title ?? '') }), icon: 'heart', color: colors.gold };
+      return { text: t('Makalen {l} beğeniye ulaştı · +{g} altın: {t}', { l: p.likes, g: formatGoldInt(p.gold), t: String(p.title ?? '') }), icon: 'heart', color: colors.gold };
     case 'article_week':
-      return { text: t('Makalen haftanın makalesi seçildi! +{g} altın: {t}', { g: formatGold(p.gold), t: String(p.title ?? '') }), icon: 'medal', color: colors.gold };
+      return { text: t('Makalen haftanın makalesi seçildi! +{g} altın: {t}', { g: formatGoldInt(p.gold), t: String(p.title ?? '') }), icon: 'medal', color: colors.gold };
     case 'treaty_offer':
       return {
         text: p.kind === 'peace' ? t('{s} barış antlaşması öneriyor. Meclis kabul edebilir.', { s: trName(String(p.state ?? '')) }) : t('{s} askeri ittifak öneriyor. Meclis kabul edebilir.', { s: trName(String(p.state ?? '')) }),
@@ -83,7 +83,7 @@ export function notificationText(n: Item): { text: string; icon: keyof typeof Io
     case 'invite_joined':
       return { text: t('{n} davetini kabul etti! {l}. seviyeye gelince ikiniz de altın kazanacaksınız.', { n: String(p.nickname ?? ''), l: p.level }), icon: 'person-add', color: colors.gold };
     case 'invite_reward':
-      return { text: t('Davet ödülü: {n} ile birlikte · +{g} altın', { n: String(p.nickname ?? ''), g: formatGold(p.gold) }), icon: 'gift', color: colors.gold };
+      return { text: t('Davet ödülü: {n} ile birlikte · +{g} altın', { n: String(p.nickname ?? ''), g: formatGoldInt(p.gold) }), icon: 'gift', color: colors.gold };
     case 'impeached':
       return { text: t('Meclis gensoruyla seni {s} başkanlığından düşürdü.', { s: trName(String(p.state ?? '')) }), icon: 'remove-circle', color: colors.enemy };
     case 'impeachment_passed':
@@ -98,7 +98,7 @@ export function notificationText(n: Item): { text: string; icon: keyof typeof Io
         color: colors.gold,
       };
     case 'party_payout':
-      return { text: t('{p} kasasından ödeme aldın · {m} para · {g} altın', { p: String(p.party ?? ''), m: formatGold(p.money), g: formatGold(p.gold) }), icon: 'wallet', color: colors.money };
+      return { text: t('{p} kasasından ödeme aldın · {m} para · {g} altın', { p: String(p.party ?? ''), m: formatGoldInt(p.money), g: formatGoldInt(p.gold) }), icon: 'wallet', color: colors.money };
     case 'army_rank':
       return { text: t('{a} ordusunda yeni rütben: {r}', { a: String(p.army ?? ''), r: t(['', 'Er', 'Çavuş', 'Teğmen', 'Yüzbaşı', 'Albay'][Number(p.rank)] ?? '') }), icon: 'star', color: colors.xp };
     case 'auction_outbid':
@@ -106,7 +106,7 @@ export function notificationText(n: Item): { text: string; icon: keyof typeof Io
     case 'auction_won':
       return {
         text: t('Açık artırmayı kazandın: {l}', {
-          l: p.kind === 'gold' ? t('{g} altın', { g: formatGold(p.lot) }) : p.kind === 'premium' ? t('{d} gün premium', { d: p.lot }) : String(p.factory ?? ''),
+          l: p.kind === 'gold' ? t('{g} altın', { g: formatGoldInt(p.lot) }) : p.kind === 'premium' ? t('{d} gün premium', { d: p.lot }) : String(p.factory ?? ''),
         }),
         icon: 'trophy',
         color: colors.gold,

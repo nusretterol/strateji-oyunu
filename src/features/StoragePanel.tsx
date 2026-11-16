@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { GameButton, Loading, Panel, PanelTitle, ProgressBar } from '@/components/ui';
-import { formatAmount, formatGold } from '@/game/format';
+import { formatAmount, formatGold, formatGoldInt } from '@/game/format';
 import { resourceColors } from '@/game/resourceColors';
 import { resourceNames, type ResourceKey } from '@/game/types';
 import { formatDuration, useNow } from '@/game/useNow';
@@ -74,9 +74,9 @@ export function StoragePanel({ busy, act, gold }: { busy: boolean; act: Act; gol
           disabled={busy || readyIn > 0 || data.energy_drinks <= 0}
           onPress={() => run('use_energy_drinks', {}, (d) => t('+{e} enerji', { e: (d as { energy: number }).energy }))}
         />
-        <Text style={styles.small}>{t('Üret (100 içecek = {g} altın)', { g: formatGold(100 * data.drink_gold) })}</Text>
+        <Text style={styles.small}>{t('Üret (100 içecek = {g} altın)', { g: formatGoldInt(100 * data.drink_gold) })}</Text>
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          {[50, 100, 200].map((q) => (
+          {[20, 100, 200].map((q) => (
             <GameButton
               key={q}
               style={{ flex: 1 }}

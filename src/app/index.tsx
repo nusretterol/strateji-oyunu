@@ -6,16 +6,16 @@ import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { onDailyClaimed } from '@/features/DailyCalendar';
 import { EventBanner } from '@/features/EventBanner';
-import { HeadlineTicker, type Headline } from '@/features/Headlines';
+import { HeadlineTicker, timeAgo, type Headline } from '@/features/Headlines';
 import { ChatCard, FrontCard, MarketCard, RegionCard, type HomeOverview } from '@/features/HomeWidgets';
 import { QuestsPanel, type Quests } from '@/features/QuestsPanel';
 import { GameButton, Panel, PanelTitle, ProgressBar } from '@/components/ui';
-import { formatAmount, formatGold } from '@/game/format';
+import { formatAmount, formatGold, formatGoldInt } from '@/game/format';
 import { errorText, isPremium, useGame } from '@/game/GameProvider';
 import { humanDuration, perkQuote } from '@/game/perkQuote';
 import { perkNames, resourceNames, resourceUnits, type PerkTraining, type ResourceKey } from '@/game/types';
 import { formatDuration, useNow } from '@/game/useNow';
-import { t } from '@/i18n';
+import { t, translateError } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
@@ -96,7 +96,7 @@ export default function AnaUs() {
       return;
     }
     const r = data as { wage_money: number; wage_gold: number; xp: number };
-    const pay = Number(r.wage_gold) > 0 ? `+${formatGold(r.wage_gold)} ${t('altın')}` : `+${formatAmount(r.wage_money)} ${t('para')}`;
+    const pay = Number(r.wage_gold) > 0 ? `+${formatGoldInt(r.wage_gold)} ${t('altın')}` : `+${formatAmount(r.wage_money)} ${t('para')}`;
     setToast({ id: Date.now(), text: `${pay} · +${r.xp} XP`, tone: 'reward' });
     await Promise.all([refresh(), loadQuests()]);
   }
@@ -113,7 +113,7 @@ export default function AnaUs() {
     const r = data as { damage: number; xp: number; gold: number };
     setToast({
       id: Date.now(),
-      text: `${t('{d} hasar · +{x} XP', { d: formatGold(r.damage), x: r.xp })}${Number(r.gold) > 0 ? ` · +${formatGold(r.gold)} ${t('altın')}` : ''}`,
+      text: `${t('{d} hasar · +{x} XP', { d: formatGoldInt(r.damage), x: r.xp })}${Number(r.gold) > 0 ? ` · +${formatGoldInt(r.gold)} ${t('altın')}` : ''}`,
       tone: 'reward',
       sound: 'hit',
     });
@@ -140,7 +140,7 @@ export default function AnaUs() {
       setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
       return;
     }
-    setToast({ id: Date.now(), text: t('Stat tamamlandı · −{g} altın', { g: formatGold(Number(data)) }), tone: 'reward' });
+    setToast({ id: Date.now(), text: t('Stat tamamlandı · −{g} altın', { g: formatGoldInt(Number(data)) }), tone: 'reward' });
     await refresh();
   }
 
@@ -224,7 +224,7 @@ export default function AnaUs() {
                         onPress={() => startPerk(p, 'money')}
                       />
                       <QuickButton
-                        label={`${humanDuration(gold.seconds)} · ${formatGold(gold.gold)} ${t('altın')}`}
+                        label={`${humanDuration(gold.seconds)} · ${formatGoldInt(gold.gold)} ${t('altın')}`}
                         a11y={t('{p} eğitimini altınla başlat', { p: perkNames[p] })}
                         color={colors.gold}
                         disabled={busy || player.gold < gold.gold}
@@ -283,10 +283,17 @@ export default function AnaUs() {
                 <Text style={styles.small}>
                   {isPremium(player)
                     ? player.auto_work
-                      ? t('Açık · sen yokken enerjin 30 dakikada bir fabrikanda harcanır')
+                      ? t('Açık · enerjin 10 dakikada bir fabrikanda harcanır')
                       : t('Kapalı · açınca sen yokken de maaş kazanırsın')
                     : t('Premium özelliği · Mağaza ›')}
                 </Text>
+                {isPremium(player) && player.auto_work && player.auto_work_note ? (
+                  <Text style={[styles.small, { color: colors.enemy }]} numberOfLines={2}>
+                    {t('Son deneme çalışamadı: {e}', { e: translateError(player.auto_work_note) })}
+                  </Text>
+                ) : isPremium(player) && player.auto_work && player.auto_work_at ? (
+                  <Text style={[styles.small, { color: colors.friend }]}>{t('Son otomatik çalışma: {t}', { t: timeAgo(player.auto_work_at) })}</Text>
+                ) : null}
               </View>
             </Pressable>
           </Panel>

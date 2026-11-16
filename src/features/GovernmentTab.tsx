@@ -3,7 +3,8 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View 
 
 import { SelectField } from '@/components/SelectField';
 import { GameButton, Panel, PanelTitle } from '@/components/ui';
-import { formatAmount, formatGold } from '@/game/format';
+import { DonateBox } from '@/features/DonateBox';
+import { formatAmount, formatGold, formatGoldInt } from '@/game/format';
 import { resourceNames } from '@/game/types';
 import { t, trName } from '@/i18n';
 import { colors, radius } from '@/theme';
@@ -35,8 +36,6 @@ const officePowers: Record<Office, string> = {
   foreign: 'Antlaşma, sınır ve seyahat ücreti kanunlarını oylamasız geçirir.',
   governor: 'Kendi ilinde bina ve kaynak araştırması kanunlarını oylamasız geçirir.',
 };
-const donateItems = ['money', 'gold', 'oil', 'ore', 'uranium', 'diamonds'] as const;
-type DonateItem = (typeof donateItems)[number];
 // Kalkınma endeksi kademesi (maaşı belirler): gerileyen 1-3, gelişen 4-7, gelişmiş 8-11
 const tierColor = (d: number) => (d <= 3 ? colors.enemy : d <= 7 ? colors.money : colors.friend);
 const itemName = (k: string) => (k === 'money' ? t('Para') : (resourceNames as Record<string, string>)[k] ?? k);
@@ -92,7 +91,7 @@ export function GovernmentTab({
               {gov.my_office.region ? ` · ${gov.my_office.region}` : ''}
             </Text>
             <Text style={styles.muted}>{t(officePowers[gov.my_office.office])}</Text>
-            <Text style={[styles.bold, { color: colors.gold }]}>{t('Günlük maaş: {g} altın', { g: formatGold(gov.my_office.salary) })}</Text>
+            <Text style={[styles.bold, { color: colors.gold }]}>{t('Günlük maaş: {g} altın', { g: formatGoldInt(gov.my_office.salary) })}</Text>
             <GameButton
               tone="enemy"
               label={t('Görevden ayrıl')}
@@ -106,7 +105,26 @@ export function GovernmentTab({
             />
           </Panel>
         ) : null}
-        <Donate gov={gov} busy={busy} run={run} money={money} gold={gold} />
+        <Donate gov={gov} busy={busy} run={run} />
+      </View>
+    </View>
+  );
+}
+
+// Siyaset › Diplomasi'de lider için: bakan ve vali atama (Hükümet sekmesindekiyle aynı)
+export function LeaderAppointments({ gov, busy, run }: { gov: Government; busy: boolean; run: Run }) {
+  if (!gov.state || !gov.is_leader) return null;
+  return (
+    <View style={styles.cols}>
+      <Panel style={{ flex: 1 }}>
+        <PanelTitle>{t('Bakanlar')}</PanelTitle>
+        {gov.offices_all.map((o) => (
+          <Row key={o.office} label={officeName(o.office, gov.state?.gov_form)} who={o.nickname} salary={o.salary} />
+        ))}
+        <AppointMinister gov={gov} busy={busy} run={run} />
+      </Panel>
+      <View style={{ flex: 1 }}>
+        <Governors gov={gov} busy={busy} run={run} />
       </View>
     </View>
   );
@@ -119,7 +137,7 @@ function Row({ label, who, salary }: { label: string; who: string | null; salary
         <Text style={styles.small}>{label}</Text>
         <Text style={[styles.bold, !who && { color: colors.faint }]}>{who ?? t('atanmadı')}</Text>
       </View>
-      {salary !== undefined ? <Text style={[styles.small, { color: colors.gold }]}>{t('{g} altın/gün', { g: formatGold(salary) })}</Text> : null}
+      {salary !== undefined ? <Text style={[styles.small, { color: colors.gold }]}>{t('{g} altın/gün', { g: formatGoldInt(salary) })}</Text> : null}
     </View>
   );
 }
@@ -184,7 +202,7 @@ function Governors({ gov, busy, run }: { gov: Government; busy: boolean; run: Ru
             {r.name}
             {r.is_center ? ` (${t('özerklik')})` : ''} · <Text style={{ color: colors.text }}>{r.governor}</Text>
           </Text>
-          <Text style={[styles.small, { color: colors.gold }]}>{t('{g} altın/gün', { g: formatGold(r.salary) })}</Text>
+          <Text style={[styles.small, { color: colors.gold }]}>{t('{g} altın/gün', { g: formatGoldInt(r.salary) })}</Text>
         </View>
       ))}
       {gov.is_leader ? (
@@ -240,46 +258,17 @@ function Governors({ gov, busy, run }: { gov: Government; busy: boolean; run: Ru
   );
 }
 
-function Donate({ gov, busy, run, money, gold }: { gov: Government; busy: boolean; run: Run; money: number; gold: number }) {
-  const [item, setItem] = useState<DonateItem>('money');
-  const [amount, setAmount] = useState('');
-  const have = item === 'money' ? money : item === 'gold' ? gold : Number(gov.my_storage[item] ?? 0);
-  const value = Number(amount.replace(',', '.'));
+function Donate({ gov, busy, run }: { gov: Government; busy: boolean; run: Run }) {
   const budget = gov.budget ?? {};
+  const entries = Object.entries(budget).filter(([, v]) => Number(v) > 0);
   return (
     <Panel>
       <PanelTitle>{t('Bütçeye bağış')}</PanelTitle>
       <Text style={styles.small}>{t('{s} bütçesine para, altın ya da kaynak bağışla. Bütçe binalar, savaşlar ve araştırmalar için harcanır.', { s: trName(gov.state?.name ?? '') })}</Text>
-      <View style={styles.chips}>
-        {donateItems.map((k) => (
-          <Chip key={k} label={itemName(k)} active={item === k} onPress={() => setItem(k)} />
-        ))}
-      </View>
       <Text style={styles.small}>
-        {t('Sende: {h}', { h: item === 'money' ? formatAmount(have) : formatGold(have) })} · {t('Bütçede: {b}', { b: formatGold(Number(budget[item] ?? 0)) })}
+        {t('Bütçede: {b}', { b: entries.length ? entries.map(([k, v]) => `${k === 'money' || k === 'gold' ? formatGoldInt(Number(v)) : formatAmount(Number(v))} ${itemName(k)}`).join(' · ') : t('boş') })}
       </Text>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <TextInput
-          accessibilityLabel={t('Bağış miktarı')}
-          value={amount}
-          onChangeText={setAmount}
-          placeholder={t('Miktar')}
-          placeholderTextColor={colors.faint}
-          keyboardType="decimal-pad"
-          style={[styles.input, { flex: 1 }]}
-        />
-        <Pressable accessibilityRole="button" onPress={() => setAmount(String(Math.floor(have * 100) / 100))} style={styles.max}>
-          <Text style={{ color: colors.muted, fontWeight: '800' }}>{t('Tümü')}</Text>
-        </Pressable>
-      </View>
-      <GameButton
-        tone="gold"
-        label={t('Bağışla')}
-        disabled={busy || !(value > 0) || value > have}
-        onPress={async () => {
-          if (await run('donate_to_state', { p_item: item, p_amount: value }, (d) => t('Bütçeye bağışlandı · {a} {i}', { a: formatGold(Number(d)), i: itemName(item) }))) setAmount('');
-        }}
-      />
+      <DonateBox target="state" id={gov.state?.id ?? null} busy={busy} run={run} />
       {gov.top_donors.length ? (
         <>
           <Text style={styles.small}>{t('SON 30 GÜNÜN BAĞIŞÇILARI')}</Text>
@@ -287,7 +276,7 @@ function Donate({ gov, busy, run, money, gold }: { gov: Government; busy: boolea
             <View key={`${d.nickname}-${d.item}-${i}`} style={styles.rowBetween}>
               <Text style={styles.muted}>{d.nickname}</Text>
               <Text style={styles.small}>
-                {formatGold(d.total)} {itemName(d.item)}
+                {d.item === 'money' || d.item === 'gold' ? formatGoldInt(d.total) : formatAmount(d.total)} {itemName(d.item)}
               </Text>
             </View>
           ))}

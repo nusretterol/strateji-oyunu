@@ -11,13 +11,15 @@ fail() { echo "HATA: $*"; exit 1; }
 # 1) Süresi dolmuş aktarım kanunu iki oturumda aynı anda sonuçlanırsa yalnız bir kez ödenmeli
 STATE=$($P -c "select g.state_id from public.players p join public.regions g on g.id = p.home_region_id where p.id = '$U1'")
 $P -c "insert into public.state_budget (state_id, item, amount) values ($STATE, 'gold', 1000) on conflict (state_id, item) do update set amount = public.state_budget.amount + 1000"
-LAW=$($P -c "insert into public.laws (state_id, kind, params, title, proposed_by, ends_at, yes) values ($STATE, 'transfer', jsonb_build_object('player_id', '$U2', 'item', 'gold', 'amount', 7), 'test aktarım', '$U1', now() - interval '1 minute', 1) returning id" | head -1)
+HOME_R=$($P -c "select home_region_id from public.players where id = '$U1'")
+RB0=$($P -c "select coalesce((select amount from public.region_budget where region_id = $HOME_R and item = 'gold'), 0)")
+LAW=$($P -c "insert into public.laws (state_id, kind, params, title, proposed_by, ends_at, yes) values ($STATE, 'transfer', jsonb_build_object('target', 'region', 'region_id', $HOME_R, 'item', 'gold', 'amount', 7), 'test aktarım', '$U1', now() - interval '1 minute', 1) returning id" | head -1)
 ($P -c "begin; select private.settle_law($LAW); select pg_sleep(1.5); commit;" >/dev/null) &
 sleep 0.4
 $P -c "select private.settle_law($LAW)" >/dev/null
 wait
-N=$($P -c "select count(*) from public.ledger where reason = 'state_transfer' and (ref->>'law')::bigint = $LAW")
-[ "$N" = "1" ] || fail "kanun $N kez uygulandı"
+N=$($P -c "select (coalesce((select amount from public.region_budget where region_id = $HOME_R and item = 'gold'), 0) - $RB0)::int")
+[ "$N" = "7" ] || fail "kanun yanlış uygulandı (il bütçesine $N altın)"
 echo "ok: kanun bir kez uygulandı"
 
 # 2) Aynı satış teklifini iki oyuncu aynı anda tamamen almaya çalışırsa mal bir kez satılmalı

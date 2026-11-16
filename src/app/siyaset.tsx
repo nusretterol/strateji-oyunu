@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Screen } from '@/components/Screen';
@@ -7,9 +7,9 @@ import { SelectField } from '@/components/SelectField';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { GameButton, Loading, Panel, PanelTitle } from '@/components/ui';
 import { DiplomacyTab } from '@/features/DiplomacyTab';
-import { GovernmentTab, type Government } from '@/features/GovernmentTab';
+import { GovernmentTab, LeaderAppointments, type Government } from '@/features/GovernmentTab';
 import { devColor } from '@/game/devScore';
-import { formatGold } from '@/game/format';
+import { formatGold, formatGoldInt } from '@/game/format';
 import { resourceColors } from '@/game/resourceColors';
 import { errorText, useGame } from '@/game/GameProvider';
 import { resourceNames, type ResourceKey } from '@/game/types';
@@ -47,7 +47,8 @@ type LawKind =
   | 'travel_fee'
   | 'independence'
   | 'autonomy'
-  | 'autonomy_add';
+  | 'autonomy_add'
+  | 'explore';
 type GovForm = 'presidential' | 'parliamentary' | 'dictatorship';
 type MyRegion = {
   id: number;
@@ -117,6 +118,7 @@ const lawKinds: { key: LawKind; label: string }[] = [
   { key: 'tax', label: 'Vergi' },
   { key: 'build', label: 'Bina' },
   { key: 'develop', label: 'Kaynak araştırması' },
+  { key: 'explore', label: 'Kaynak yenileme (tükenen kaynağı doldur)' },
   { key: 'transfer', label: 'Bütçe aktarımı' },
   { key: 'impeach', label: 'Gensoru (başkanı görevden al)' },
   { key: 'gov_form', label: 'Yönetim biçimi' },
@@ -227,7 +229,10 @@ export default function Siyaset() {
         ) : tab === 'secim' ? (
           <ElectionTab data={data} busy={busy} now={now} run={run} />
         ) : tab === 'diplomasi' ? (
-          <DiplomacyTab busy={busy} now={now} run={run} />
+          <View style={{ gap: 10 }}>
+            {gov?.is_leader ? <LeaderAppointments gov={gov} busy={busy} run={run} /> : null}
+            <DiplomacyTab busy={busy} now={now} run={run} />
+          </View>
         ) : (
           <PartyTab data={data} busy={busy} run={run} gold={player.gold} />
         )}
@@ -369,13 +374,23 @@ function Chip({ label, active, color = colors.gold, onPress }: { label: string; 
 
 // powers: milletvekili/lider değilse bakan ya da valinin önerebildiği türler (null = hepsi)
 function ProposeLaw({ data, gov, powers, busy, run }: { data: Politics; gov: Government | null; powers: string[] | null; busy: boolean; run: Run }) {
+  const { config } = useGame();
   const kinds = powers ? lawKinds.filter((k) => powers.includes(k.key)) : lawKinds;
   const [kind, setKind] = useState<LawKind>(kinds[0]?.key ?? 'tax');
   const [region, setRegion] = useState<number | null>(null);
   const [pct, setPct] = useState(data.state?.tax_pct ?? 10);
   const [index, setIndex] = useState<'health' | 'education' | 'military' | 'development'>('health');
   const [resource, setResource] = useState<ResourceKey>('gold');
-  const [nickname, setNickname] = useState('');
+  const [target, setTarget] = useState<'region' | 'state'>('region');
+  const [toState, setToState] = useState<number | null>(null);
+  const [states, setStates] = useState<{ id: number; name: string }[]>([]);
+  useEffect(() => {
+    if (kind !== 'transfer' || target !== 'state' || states.length) return;
+    supabase.rpc('state_market_overview').then(({ data: d }) => {
+      const list = (d as { states?: { id: number; name: string }[] } | null)?.states;
+      if (list) setStates(list);
+    });
+  }, [kind, target, states.length]);
   const [item, setItem] = useState('gold');
   const [amount, setAmount] = useState(10);
   const [form, setForm] = useState<GovForm>('parliamentary');
@@ -396,8 +411,8 @@ function ProposeLaw({ data, gov, powers, busy, run }: { data: Politics; gov: Gov
 
   let cost = '';
   if (kind === 'war') cost = t('Bütçeden {g} altın', { g: data.costs.war_gold });
-  if (kind === 'build' && sel) cost = t('Bütçeden {g} altın + {o} cevher', { g: formatGold(data.costs.build_gold * nextLevel), o: formatGold(data.costs.build_ore * nextLevel) }) + ` · ${t(indexNames[index])} ${nextLevel - 1} → ${nextLevel}`;
-  if (kind === 'develop' && sel) cost = t('Bütçeden {g} altın', { g: formatGold(data.costs.develop_gold * nextRes) }) + ` · ${resourceNames[resource]} ${nextRes - 1} → ${nextRes}`;
+  if (kind === 'build' && sel) cost = t('Bütçeden {g} altın + {o} cevher', { g: formatGoldInt(data.costs.build_gold * nextLevel), o: formatGoldInt(data.costs.build_ore * nextLevel) }) + ` · ${t(indexNames[index])} ${nextLevel - 1} → ${nextLevel}`;
+  if (kind === 'develop' && sel) cost = t('Bütçeden {g} altın', { g: formatGoldInt(data.costs.develop_gold * nextRes) }) + ` · ${resourceNames[resource]} ${nextRes - 1} → ${nextRes}`;
 
   function submit() {
     const params: Record<string, unknown> =
@@ -429,7 +444,11 @@ function ProposeLaw({ data, gov, powers, busy, run }: { data: Politics; gov: Gov
                             ? { open }
                             : kind === 'travel_fee'
                               ? { fee }
-                              : { nickname, item, amount };
+                              : kind === 'explore'
+                                ? { region_id: region, resource }
+                                : target === 'state'
+                                  ? { target, state_id: toState, item, amount }
+                                  : { target, region_id: region, item, amount };
     run('propose_law', { p_kind: kind, p_params: params }, () => (powers ? t('Görev yetkinle kanun hemen sonuçlandı') : t('Kanun önerildi, oylamada')));
   }
 
@@ -455,7 +474,7 @@ function ProposeLaw({ data, gov, powers, busy, run }: { data: Politics; gov: Gov
         />
       ) : null}
 
-      {kind === 'war' || kind === 'build' || kind === 'develop' ? (
+      {kind === 'war' || kind === 'build' || kind === 'develop' || kind === 'explore' || (kind === 'transfer' && target === 'region') ? (
         regionList.length === 0 ? (
           <Text style={styles.small}>{kind === 'war' ? t('Saldırılabilecek komşu il yok (başka devlet olmalı).') : t('İl yok.')}</Text>
         ) : (
@@ -480,6 +499,23 @@ function ProposeLaw({ data, gov, powers, busy, run }: { data: Politics; gov: Gov
         />
       ) : null}
 
+      {kind === 'explore' ? (
+        <>
+          <SelectField
+            label={t('Kaynak')}
+            value={resource}
+            options={(['gold', 'oil', 'ore', 'uranium', 'diamonds'] as const)
+              .filter((k) => !sel || (sel.resources?.[k] ?? 0) > 0)
+              .map((k) => ({ key: k, label: resourceNames[k], sub: sel ? t('Endeks {l}', { l: sel.resources?.[k] ?? 0 }) : undefined, color: resourceColors[k] }))}
+            onChange={setResource}
+          />
+          <Text style={styles.small}>
+            {t('İldeki kaynak rezervini hemen en üst seviyeye doldurur (normalde her gün kendiliğinden dolar).')}
+            {sel ? ` ${t('Bedel: {g} altın (önce il bütçesinden).', { g: (config.explore_gold_per_idx ?? 20) * (sel.resources?.[resource] ?? 0) })}` : ''}
+          </Text>
+        </>
+      ) : null}
+
       {kind === 'develop' ? (
         <SelectField
           label={t('Kaynak')}
@@ -491,19 +527,18 @@ function ProposeLaw({ data, gov, powers, busy, run }: { data: Politics; gov: Gov
 
       {kind === 'transfer' ? (
         <>
-          <TextInput
-            accessibilityLabel={t('Oyuncu adı')}
-            value={nickname}
-            onChangeText={setNickname}
-            placeholder={t('Oyuncu adı')}
-            placeholderTextColor={colors.faint}
-            autoCapitalize="none"
-            style={styles.input}
-          />
+          <View style={styles.chips}>
+            <Chip label={t('Kendi ilimize')} active={target === 'region'} onPress={() => setTarget('region')} />
+            <Chip label={t('Başka devlete')} active={target === 'state'} onPress={() => setTarget('state')} />
+          </View>
+          {target === 'state' ? (
+            <SelectField label={t('Devlet')} value={toState} placeholder={t('Devlet seç')} options={states.map((s) => ({ key: s.id, label: trName(s.name) }))} onChange={setToState} />
+          ) : null}
+          <Text style={styles.small}>{t('Bütçe oyunculara aktarılamaz; yalnız kendi illerimizin bütçesine ya da başka bir devlete gönderilir.')}</Text>
           <SelectField
             label={t('Aktarılacak')}
             value={item}
-            options={['gold', 'money', 'oil', 'ore', 'uranium'].map((k) => ({ key: k, label: t(budgetNames[k]), sub: formatGold(Number(data.state?.budget?.[k] ?? 0)) }))}
+            options={['gold', 'money', 'oil', 'ore', 'uranium'].map((k) => ({ key: k, label: t(budgetNames[k]), sub: formatGoldInt(Number(data.state?.budget?.[k] ?? 0)) }))}
             onChange={(k) => {
               setItem(k);
               setAmount(k === 'gold' ? 10 : 1000);
@@ -650,7 +685,8 @@ function ProposeLaw({ data, gov, powers, busy, run }: { data: Politics; gov: Gov
           busy ||
           ((kind === 'war' || kind === 'build' || kind === 'develop' || kind === 'capital' || kind === 'independence' || kind === 'autonomy' || kind === 'autonomy_add') && !region) ||
           (kind === 'autonomy_add' && !center) ||
-          (kind === 'transfer' && nickname.trim().length < 3) ||
+          (kind === 'transfer' && (target === 'state' ? !toState : !region)) ||
+          (kind === 'explore' && !region) ||
           (kind === 'rename' && newName.trim().length < 3)
         }
       />
@@ -808,7 +844,7 @@ function PartyTab({ data, busy, run, gold }: { data: Politics; busy: boolean; ru
         </View>
         <GameButton
           tone="gold"
-          label={t('Kur · {g} altın', { g: formatGold(data.party_create_gold) })}
+          label={t('Kur · {g} altın', { g: formatGoldInt(data.party_create_gold) })}
           onPress={async () => {
             if (await run('create_party', { p_name: name, p_color: color, p_description: desc }, () => t('{f} kuruldu', { f: name.trim() }))) {
               setName('');

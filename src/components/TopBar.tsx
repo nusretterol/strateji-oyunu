@@ -6,7 +6,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ProgressBar } from '@/components/ui';
 import { FloatingDelta, useCountUp } from '@/components/Effects';
-import { formatAmount, formatGold } from '@/game/format';
+import { formatAmount, formatGold, formatGoldInt } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { t } from '@/i18n';
 import { supabase } from '@/lib/supabase';
@@ -31,7 +31,7 @@ export function TopBar({ title, subtitle, accent, wallet }: { title: string; sub
       Alert.alert(t('Enerji dolu'), t('Enerjin zaten tam.'));
       return;
     }
-    Alert.alert(t('Enerjiyi doldur'), t('{n} enerji için {g} altın harcanacak.', { n: missing, g: formatGold(refillCost) }), [
+    Alert.alert(t('Enerjiyi doldur'), t('{n} enerji için {g} altın harcanacak.', { n: missing, g: formatGoldInt(refillCost) }), [
       { text: t('Vazgeç'), style: 'cancel' },
       {
         text: t('Doldur'),
@@ -83,8 +83,8 @@ export function TopBar({ title, subtitle, accent, wallet }: { title: string; sub
         <FloatingDelta value={wallet.money} format={(n) => formatAmount(Math.round(n))} color={colors.friend} />
       </View>
       <View style={[styles.chip, { backgroundColor: colors.goldBg, paddingRight: 3 }]}>
-        <Text style={[styles.chipText, { color: colors.gold }]}>{formatGold(Math.round(gold * 100) / 100)} {t('altın')}</Text>
-        <FloatingDelta value={wallet.gold} format={(n) => `${formatGold(Math.round(n * 100) / 100)} ${t('altın')}`} color={colors.gold} />
+        <Text style={[styles.chipText, { color: colors.gold }]}>{formatGoldInt(Math.round(gold * 100) / 100)} {t('altın')}</Text>
+        <FloatingDelta value={wallet.gold} format={(n) => `${formatGoldInt(Math.round(n * 100) / 100)} ${t('altın')}`} color={colors.gold} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('Altın satın al')}

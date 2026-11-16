@@ -5,7 +5,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { SelectField } from '@/components/SelectField';
 import { GameButton, Loading, Panel, PanelTitle } from '@/components/ui';
 import { timeAgo } from '@/features/Headlines';
-import { formatAmount, formatGold } from '@/game/format';
+import { formatAmount, formatGold, formatGoldInt } from '@/game/format';
 import { resourceNames, type ResourceKey } from '@/game/types';
 import { formatDuration, useNow } from '@/game/useNow';
 import { t } from '@/i18n';
@@ -36,7 +36,7 @@ type Data = {
 };
 
 function lotText(a: { kind: Auction['kind']; lot: number; factory?: Auction['factory'] | string | null }) {
-  if (a.kind === 'gold') return t('{g} altın', { g: formatGold(a.lot) });
+  if (a.kind === 'gold') return t('{g} altın', { g: formatGoldInt(a.lot) });
   if (a.kind === 'premium') return t('{d} gün premium', { d: a.lot });
   const f = a.factory;
   return typeof f === 'string' ? f : f ? `${f.name} · ${t('Sv {l}', { l: f.level })}` : t('Fabrika');

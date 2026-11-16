@@ -7,7 +7,7 @@ import { Toast, type ToastMsg } from '@/components/Toast';
 import { SelectField } from '@/components/SelectField';
 import { GameButton, Loading, Panel, PanelTitle } from '@/components/ui';
 import { timeAgo } from '@/features/Headlines';
-import { formatAmount, formatGold } from '@/game/format';
+import { formatAmount, formatGold, formatGoldInt } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { t, trName } from '@/i18n';
 import { supabase } from '@/lib/supabase';
@@ -116,7 +116,7 @@ export default function PartiProfili() {
               <PanelTitle>{t('Parti kasası')}</PanelTitle>
               <View style={{ flexDirection: 'row', gap: 16 }}>
                 <Text style={[styles.big, { color: colors.money }]}>{formatAmount(p.treasury.money)} <Text style={styles.small}>{t('para')}</Text></Text>
-                <Text style={[styles.big, { color: colors.gold }]}>{formatGold(p.treasury.gold)} <Text style={styles.small}>{t('altın')}</Text></Text>
+                <Text style={[styles.big, { color: colors.gold }]}>{formatGoldInt(p.treasury.gold)} <Text style={styles.small}>{t('altın')}</Text></Text>
               </View>
               {p.is_member ? (
                 <>
@@ -146,7 +146,7 @@ export default function PartiProfili() {
                     <View key={d.nickname} style={styles.rowBetween}>
                       <Text style={styles.muted}>{d.nickname}</Text>
                       <Text style={styles.small}>
-                        {formatAmount(d.money)} {t('para')} · {formatGold(d.gold)} {t('altın')}
+                        {formatAmount(d.money)} {t('para')} · {formatGoldInt(d.gold)} {t('altın')}
                       </Text>
                     </View>
                   ))}
@@ -161,7 +161,7 @@ export default function PartiProfili() {
                         {l.kind === 'donation' ? t('{n} bağışladı', { n: l.nickname ?? '—' }) : t('{n} kişisine ödendi', { n: l.nickname ?? '—' })}
                       </Text>
                       <Text style={styles.small}>
-                        {[l.money ? `${formatAmount(l.money)} ${t('para')}` : null, Number(l.gold) ? `${formatGold(l.gold)} ${t('altın')}` : null].filter(Boolean).join(' · ')} · {timeAgo(l.at)}
+                        {[l.money ? `${formatAmount(l.money)} ${t('para')}` : null, Number(l.gold) ? `${formatGoldInt(l.gold)} ${t('altın')}` : null].filter(Boolean).join(' · ')} · {timeAgo(l.at)}
                       </Text>
                     </View>
                   ))}

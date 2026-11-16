@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { GameButton } from '@/components/ui';
-import { formatAmount, formatGold } from '@/game/format';
+import { DonateBox } from '@/features/DonateBox';
+import { formatAmount, formatGoldInt } from '@/game/format';
 import { resourceNames } from '@/game/types';
 import { t } from '@/i18n';
 import { colors, radius } from '@/theme';
 
 type Run = (fn: string, args: Record<string, unknown>, ok: (d: unknown) => string) => unknown;
-const items = ['money', 'gold', 'oil', 'ore', 'uranium', 'diamonds'] as const;
 const itemName = (k: string) => (k === 'money' ? t('Para') : (resourceNames as Record<string, string>)[k] ?? k);
 
 // Harita › il paneli: il bütçesi, valisi ve ile bağış. İldeki bina ve araştırmalar önce bu bütçeden ödenir.
@@ -28,51 +27,17 @@ export function RegionDonate({
   run: Run;
 }) {
   const [open, setOpen] = useState(false);
-  const [item, setItem] = useState<(typeof items)[number]>('money');
-  const [amount, setAmount] = useState('');
-  const value = Number(amount.replace(',', '.'));
   const entries = Object.entries(budget ?? {}).filter(([, v]) => Number(v) > 0);
   return (
     <View style={styles.box}>
       <Text style={styles.small}>
         {autonomy ? `${t('Özerklik: {a}', { a: autonomy })} · ` : ''}
         {t('Vali: {n}', { n: governor ?? t('yok') })} · {autonomy ? t('Özerklik bütçesi') : t('İl bütçesi')}:{' '}
-        {entries.length ? entries.map(([k, v]) => `${k === 'money' ? formatAmount(Number(v)) : formatGold(Number(v))} ${itemName(k)}`).join(' · ') : t('boş')}
+        {entries.length ? entries.map(([k, v]) => `${k === 'money' || k === 'gold' ? formatGoldInt(Number(v)) : formatAmount(Number(v))} ${itemName(k)}`).join(' · ') : t('boş')}
       </Text>
       {open ? (
         <>
-          <View style={styles.chips}>
-            {items.map((k) => (
-              <Pressable
-                key={k}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: item === k }}
-                onPress={() => setItem(k)}
-                style={[styles.chip, item === k && { borderColor: colors.gold }]}>
-                <Text style={[styles.chipText, { color: item === k ? colors.gold : colors.muted }]}>{itemName(k)}</Text>
-              </Pressable>
-            ))}
-          </View>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TextInput
-              accessibilityLabel={t('Bağış miktarı')}
-              value={amount}
-              onChangeText={setAmount}
-              placeholder={t('Miktar')}
-              placeholderTextColor={colors.faint}
-              keyboardType="decimal-pad"
-              style={[styles.input, { flex: 1 }]}
-            />
-            <GameButton
-              tone="gold"
-              label={t('Bağışla')}
-              disabled={busy || !(value > 0)}
-              onPress={() => {
-                run('donate_to_region', { p_region: regionId, p_item: item, p_amount: value }, (d) => t('İl bütçesine bağışlandı · {a} {i}', { a: formatGold(Number(d)), i: itemName(item) }));
-                setAmount('');
-              }}
-            />
-          </View>
+          <DonateBox target="region" id={regionId} busy={busy} run={run} />
           <Text style={styles.small}>{t('İldeki bina ve kaynak araştırmaları önce il bütçesinden ödenir.')}</Text>
         </>
       ) : (

@@ -24,6 +24,8 @@ export type Player = {
   role: 'player' | 'moderator' | 'admin';
   muted_until: string | null;
   auto_work: boolean;
+  auto_work_at?: string | null;
+  auto_work_note?: string | null;
 };
 
 export type PerkTraining = {

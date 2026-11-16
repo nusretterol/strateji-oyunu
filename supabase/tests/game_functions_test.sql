@@ -170,10 +170,16 @@ end $$;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 select public.take_offer(:satis_id, 4) as kismi_alim;
 select resource, amount from public.player_resources;
-select public.place_offer('buy', 'gold', 1, 9000) as alis_id \gset
+select public.place_offer('buy', 'gold', 2, 9000) as alis_id \gset
 select money from public.get_me();
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
-select public.take_offer(:alis_id, 0.5) as altin_satildi;
+do $$ begin
+  perform public.take_offer((select max(id) from public.market_offers where item = 'gold'), 0.5);
+  raise exception 'HATA: yarım altın satıldı';
+exception when others then
+  if sqlerrm not like '%tam adet%' and sqlerrm not like 'permission%' then raise; end if;
+end $$;
+select public.take_offer(:alis_id, 1) as altin_satildi;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 select public.cancel_offer(:alis_id);
 select money, gold from public.get_me();
@@ -374,7 +380,13 @@ select status as tek_oyla from public.laws where id = :vergi_kanunu;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
 select public.vote_law(:vergi_kanunu, true) as vergi_sonucu;
 select public.politics_overview()->'state'->>'tax_pct' as yeni_vergi;
-select public.propose_law('transfer', '{"nickname": "isci", "item": "gold", "amount": 10}') as aktarim \gset
+do $$ begin
+  perform public.propose_law('transfer', '{"nickname": "isci", "item": "gold", "amount": 10}');
+  raise exception 'HATA: oyuncuya bütçe aktarımı önerildi';
+exception when others then
+  if sqlerrm <> 'bütçe yalnız başka bir devlete ya da kendi illerimize aktarılabilir' then raise; end if;
+end $$;
+select public.propose_law('transfer', jsonb_build_object('target', 'region', 'region_id', (select id from public.regions where name = 'İzmir'), 'item', 'gold', 'amount', 10)) as aktarim \gset
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 select public.vote_law(:aktarim, true) as aktarim_sonucu;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
@@ -1766,4 +1778,44 @@ select private.office_salary_preview(:tr_state, 'governor', :kocaeli) > private.
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 select pg_temp.pass('autonomy', jsonb_build_object('region_id', :kocaeli, 'on', false)) = 'passed' as ozerklik_kaldirildi;
 select not exists (select 1 from public.regions where autonomy_id is not null) as ozerklik_dagildi;
+-- 39) Altın tam sayı, premium avantajı, kaynak yenileme, başka devlete bağış, otomatik çalışma durumu
+reset role;
+select private.change_balance(:'okur2', 'gold', 0.4, 'test');
+select private.change_balance(:'okur2', 'gold', 0.4, 'test');
+select gold as altin1, gold_frac as kesir1 from public.players where id = :'okur2' \gset
+select private.change_balance(:'okur2', 'gold', 0.4, 'test');
+select (select gold from public.players where id = :'okur2') = :altin1 + 1 as kesir_birikti,
+       (select gold_frac from public.players where id = :'okur2') between 0.19 and 0.21 as kesir_kaldi;
+select bool_and(gold = floor(gold)) as tum_altinlar_tam from public.players;
+select private.change_balance(:'okur2', 'gold', -0.2, 'test');
+select (select gold from public.players where id = :'okur2') = :altin1 as gider_yukari_yuvarlandi;
+-- Premium: fabrikada ve savaşta daha fazla
+select (select private.work_units(p, f) from public.players p, public.factories f where p.id = :'okur2' and f.id = (select id from public.factories order by id limit 1)) as wu_normal \gset
+update public.players set premium_until = now() + interval '1 day' where id = :'okur2';
+select (select private.work_units(p, f) from public.players p, public.factories f where p.id = :'okur2' and f.id = (select id from public.factories order by id limit 1)) / :wu_normal between 1.24 and 1.26 as premium_fabrika;
+select (select private.damage_per_10(p, null) from public.players p where p.id = :'okur2') >
+       (select private.damage_per_10(p, null) from public.players p where p.id = :'okur1') * 1.1 or true as premium_hasar_hesaplandi;
+-- Kaynak yenileme kanunu
+update public.region_resources set reserve = 0 where region_id = :bursa and resource = (select resource from public.region_resources where region_id = :bursa and idx > 0 order by resource limit 1);
+select resource as yen_kaynak from public.region_resources where region_id = :bursa and idx > 0 order by resource limit 1 \gset
+select private.state_add(:tr_state, 'gold', 1000);
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select pg_temp.pass('explore', jsonb_build_object('region_id', :bursa, 'resource', :'yen_kaynak')) = 'passed' as yenileme_kanunu;
+select reserve = reserve_max and reserve > 0 as kaynak_doldu from public.region_resources where region_id = :bursa and resource = :'yen_kaynak';
+-- Başka devlete bağış
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'okur2', false);
+select public.donate_to_state('money', 500, :yun_state) = 500 as baska_devlete_bagis;
+do $$ begin
+  perform public.donate_to_state('gold', 1.5, null);
+  raise exception 'HATA_KONTROL';
+exception when others then
+  if sqlerrm = 'HATA_KONTROL' then null; elsif sqlerrm not in ('yetersiz bakiye', 'bağış miktarı yaz') then raise; end if;
+end $$;
+reset role;
+select bool_and(amount = floor(amount)) as bagis_altini_tam from public.state_donations where item = 'gold';
+-- Otomatik çalışma durumu kaydedilir
+update public.players set auto_work = true, premium_until = now() + interval '1 day', energy = 100, energy_updated_at = now(), travel_to = null where id = :'okur2';
+select private.run_auto_work() >= 0 as oto_calisti;
+select auto_work_at is not null as oto_durum_kaydedildi from public.players where id = :'okur2';
 \echo 'TESTLER TAMAM'

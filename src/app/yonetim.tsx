@@ -5,7 +5,7 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View 
 import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { GameButton, Panel, PanelTitle } from '@/components/ui';
-import { formatAmount, formatGold } from '@/game/format';
+import { formatAmount, formatGold, formatGoldInt } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { supabase } from '@/lib/supabase';
 import { colors, radius } from '@/theme';
@@ -285,7 +285,7 @@ function General({ data, dmReports, contentReports, feedback, clientErrors, busy
           <Row label="Şu an çevrimiçi (15 dk)" value={formatGold(s.online_15m)} />
           <Row label="Son 24 saat aktif" value={formatGold(s.active_24h)} />
           <Row label="Toplam para" value={formatAmount(s.money)} />
-          <Row label="Toplam altın" value={formatGold(s.gold)} />
+          <Row label="Toplam altın" value={formatGoldInt(s.gold)} />
           <Row label="Banlı" value={formatGold(s.banned)} />
         </Panel>
       </View>

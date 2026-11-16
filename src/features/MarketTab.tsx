@@ -83,10 +83,12 @@ export function MarketTab({ notify }: { notify: Notify }) {
   if (!player) return null;
   const unit = resourceUnits[item];
   const name = resourceNames[item];
+  // Altın ve silahlar tam adet alınıp satılır
+  const whole = item === 'gold' || item === 'tanks' || item === 'aircraft' || item === 'missiles';
 
   async function take() {
     if (!picked) return;
-    const n = parseNum(takeAmount);
+    const n = whole ? Math.floor(parseNum(takeAmount)) : parseNum(takeAmount);
     if (!(n > 0)) return notify(t('Miktar yaz'), 'error');
     const verb = picked.side === 'sell' ? t('Aldın') : t('Sattın');
     const ok = await run('take_offer', { p_offer: picked.offer.id, p_amount: n }, `${verb}: ${full(n)} ${unit} ${name}`);
@@ -97,7 +99,7 @@ export function MarketTab({ notify }: { notify: Notify }) {
   }
 
   async function place() {
-    const a = parseNum(amount);
+    const a = whole ? Math.floor(parseNum(amount)) : parseNum(amount);
     const p = parseNum(price);
     if (!(a > 0) || !(p > 0)) return notify(t('Miktar ve fiyat yaz'), 'error');
     const ok = await run(

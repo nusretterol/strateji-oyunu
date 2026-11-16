@@ -32,3 +32,10 @@ export function formatGold(value: number | string): string {
   if (!Number.isFinite(n)) return '0';
   return n.toLocaleString('tr-TR', { maximumFractionDigits: 2 });
 }
+
+// Altın her zaman tam sayıdır (sunucu küsuratı ayrı biriktirir); altın miktarları tam gösterilir.
+export function formatGoldInt(value: number | string): string {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '0';
+  return Math.floor(n + 1e-9).toLocaleString('tr-TR', { maximumFractionDigits: 0 });
+}

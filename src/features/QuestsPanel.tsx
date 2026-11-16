@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Panel, PanelTitle, ProgressBar } from '@/components/ui';
 import { openDailyCalendar } from '@/features/DailyCalendar';
-import { formatGold } from '@/game/format';
+import { formatGold, formatGoldInt } from '@/game/format';
 import { t } from '@/i18n';
 import { colors } from '@/theme';
 
@@ -67,7 +67,7 @@ export function QuestsPanel({ data, busy, act, now, header }: { data: Quests | n
                     {t(q.title)}
                   </Text>
                   <Text style={styles.small}>
-                    {formatGold(q.progress)} / {formatGold(q.target)} · +{formatGold(q.gold)} {t('altın')}
+                    {formatGoldInt(q.progress)} / {formatGoldInt(q.target)} · +{formatGoldInt(q.gold)} {t('altın')}
                     {q.money ? ` + ${formatGold(q.money)} ${t('para')}` : ''}
                   </Text>
                 </Pressable>
@@ -77,7 +77,7 @@ export function QuestsPanel({ data, busy, act, now, header }: { data: Quests | n
                   <SmallReward
                     label={`+${formatGold(q.gold)}`}
                     disabled={busy}
-                    onPress={() => act('claim_quest', { p_quest: q.key }, (g) => t('Görev · +{g} altın', { g: formatGold(Number(g)) }) + (q.money ? ` · +${formatGold(q.money)} ${t('para')}` : ''))}
+                    onPress={() => act('claim_quest', { p_quest: q.key }, (g) => t('Görev · +{g} altın', { g: formatGoldInt(Number(g)) }) + (q.money ? ` · +${formatGoldInt(q.money)} ${t('para')}` : ''))}
                   />
                 ) : (
                   <Pressable accessibilityRole="button" accessibilityLabel={t('{q} ekranına git', { q: t(q.title) })} onPress={() => router.navigate(q.route as Href)} style={styles.go}>
@@ -94,7 +94,7 @@ export function QuestsPanel({ data, busy, act, now, header }: { data: Quests | n
           <View style={{ flex: 1 }}>
             <Text style={[styles.bold, { color: colors.gold }]}>{t('Hepsini bitir bonusu')}</Text>
             <Text style={styles.small}>
-              +{formatGold(data.bonus_gold)} {t('altın')}
+              +{formatGoldInt(data.bonus_gold)} {t('altın')}
               {data.bonus_money ? ` + ${formatGold(data.bonus_money)} ${t('para')}` : ''}
             </Text>
           </View>
@@ -104,7 +104,7 @@ export function QuestsPanel({ data, busy, act, now, header }: { data: Quests | n
             <SmallReward
               label={t('Al')}
               disabled={busy || !allClaimed}
-              onPress={() => act('claim_quest_bonus', {}, (g) => t('Bonus · +{g} altın', { g: formatGold(Number(g)) }) + (data.bonus_money ? ` · +${formatGold(data.bonus_money)} ${t('para')}` : ''))}
+              onPress={() => act('claim_quest_bonus', {}, (g) => t('Bonus · +{g} altın', { g: formatGoldInt(Number(g)) }) + (data.bonus_money ? ` · +${formatGoldInt(data.bonus_money)} ${t('para')}` : ''))}
             />
           )}
         </View>

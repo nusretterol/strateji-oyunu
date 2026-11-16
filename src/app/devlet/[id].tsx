@@ -3,9 +3,12 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/Screen';
+import { Toast, type ToastMsg } from '@/components/Toast';
 import { Loading, Panel, PanelTitle } from '@/components/ui';
+import { DonateBox } from '@/features/DonateBox';
 import { devColor } from '@/game/devScore';
-import { formatAmount, formatGold } from '@/game/format';
+import { formatAmount, formatGold, formatGoldInt } from '@/game/format';
+import { errorText, useGame } from '@/game/GameProvider';
 import { formatDuration, useNow } from '@/game/useNow';
 import { resourceNames, type ResourceKey } from '@/game/types';
 import { t, trName } from '@/i18n';
@@ -44,6 +47,22 @@ export default function DevletProfili() {
   const now = useNow();
   const [s, setS] = useState<StateProfile | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
+  const { refresh } = useGame();
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState<ToastMsg | null>(null);
+  const clearToast = useCallback(() => setToast(null), []);
+  // Bağış: herkes herhangi bir devletin bütçesine bağış yapabilir
+  async function run(fn: string, args: Record<string, unknown>, ok: (d: unknown) => string) {
+    setBusy(true);
+    const { data, error } = await supabase.rpc(fn, args);
+    setBusy(false);
+    if (error) {
+      setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
+      return;
+    }
+    setToast({ id: Date.now(), text: ok(data), tone: 'reward' });
+    await Promise.all([load(), refresh()]);
+  }
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc('state_profile', { p_state: Number(id) });
@@ -59,6 +78,7 @@ export default function DevletProfili() {
   const go = (pathname: '/parti/[id]' | '/devlet/[id]', pid: number) => router.navigate({ pathname, params: { id: String(pid) } });
 
   return (
+    <View style={{ flex: 1 }}>
     <Screen section="siyaset" title={s ? trName(s.name) : t('Devlet')} subtitle={s ? t(govForms[s.gov_form] ?? s.gov_form) : ''}>
       {s === undefined ? (
         <Loading failed={failed} onRetry={load} color={colors.gold} />
@@ -82,8 +102,12 @@ export default function DevletProfili() {
               <PanelTitle>{t('Bütçe')}</PanelTitle>
               {Object.keys(s.budget).length === 0 ? <Text style={styles.small}>{t('Bütçe boş.')}</Text> : null}
               {Object.entries(s.budget).map(([k, v]) => (
-                <Row key={k} label={k === 'money' ? t('Para') : k === 'gold' ? t('Altın') : resourceNames[k as ResourceKey] ?? k} value={k === 'money' ? formatAmount(v) : formatGold(v)} />
+                <Row key={k} label={k === 'money' ? t('Para') : k === 'gold' ? t('Altın') : resourceNames[k as ResourceKey] ?? k} value={k === 'money' ? formatAmount(v) : formatGoldInt(v)} />
               ))}
+            </Panel>
+            <Panel>
+              <PanelTitle>{t('Bütçeye bağış')}</PanelTitle>
+              <DonateBox target="state" id={s.id} busy={busy} run={run} />
             </Panel>
           </View>
 
@@ -147,6 +171,8 @@ export default function DevletProfili() {
         </View>
       )}
     </Screen>
+    <Toast msg={toast} onDone={clearToast} />
+    </View>
   );
 }
 

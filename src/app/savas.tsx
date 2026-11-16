@@ -6,7 +6,7 @@ import { Screen } from '@/components/Screen';
 import { ArmyTab, orderText, type ArmyOrder } from '@/features/ArmyTab';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { GameButton, Loading, Panel, PanelTitle } from '@/components/ui';
-import { formatAmount, formatGold } from '@/game/format';
+import { formatAmount, formatGold, formatGoldInt } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { resourceColors } from '@/game/resourceColors';
 import type { WarRow, WarsOverview, WeaponInfo, WeaponKey } from '@/game/types';
@@ -109,7 +109,7 @@ export default function Savas() {
       return;
     }
     const res = r as { damage: number; xp: number; gold: number };
-    const gold = Number(res.gold) > 0 ? ` · +${formatGold(res.gold)} ${t('altın')}` : '';
+    const gold = Number(res.gold) > 0 ? ` · +${formatGoldInt(res.gold)} ${t('altın')}` : '';
     setToast({ id: Date.now(), text: t('{d} hasar · +{x} XP', { d: formatGold(res.damage), x: res.xp }) + gold, tone: 'reward', sound: 'hit' });
     await Promise.all([load(), refresh(), loadTop(war.id)]);
   }
@@ -251,7 +251,7 @@ export default function Savas() {
                     </>
                   ) : (
                     <Text style={styles.muted}>
-                      {t('Burada vuruş ili değiştirmez; güç ve seviye kazanırsın. 10 enerji başına +{g} altın.', { g: formatGold(config.training_gold_per_10 ?? 0.05) })}
+                      {t('Burada vuruş ili değiştirmez; güç ve seviye kazanırsın. 10 enerji başına +{g} altın.', { g: formatGoldInt(config.training_gold_per_10 ?? 0.05) })}
                     </Text>
                   )}
 

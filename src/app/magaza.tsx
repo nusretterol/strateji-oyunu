@@ -4,7 +4,7 @@ import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { GameButton, Loading, Panel, PanelTitle } from '@/components/ui';
-import { formatGold } from '@/game/format';
+import { formatGold, formatGoldInt } from '@/game/format';
 import { errorText, isPremium, useGame } from '@/game/GameProvider';
 import { getLang, t } from '@/i18n';
 import { supabase } from '@/lib/supabase';
@@ -61,7 +61,7 @@ export default function Page() {
   }
 
   function buyWithGold(days: number, cost: number) {
-    Alert.alert(t('Premium al'), t('{d} günlük premium için {g} altın harcanacak. Onaylıyor musun?', { d: days, g: formatGold(cost) }), [
+    Alert.alert(t('Premium al'), t('{d} günlük premium için {g} altın harcanacak. Onaylıyor musun?', { d: days, g: formatGoldInt(cost) }), [
       { text: t('Vazgeç'), style: 'cancel' },
       {
         text: t('Satın al'),
@@ -118,7 +118,7 @@ export default function Page() {
                         key={x.days}
                         tone="xp"
                         style={{ flex: 1 }}
-                        label={t('{d} gün · {g} altın', { d: x.days, g: formatGold(x.cost) })}
+                        label={t('{d} gün · {g} altın', { d: x.days, g: formatGoldInt(x.cost) })}
                         onPress={() => buyWithGold(x.days, x.cost)}
                         disabled={busy || Number(player.gold) < x.cost}
                       />
@@ -132,7 +132,7 @@ export default function Page() {
                   <PanelTitle right={starter.badge ? <Text style={[styles.small, { color: colors.shop }]}>{t(starter.badge)}</Text> : null}>{t(starter.title)}</PanelTitle>
                   <Text style={styles.muted}>{t('Yeni başlayanlara hızlı bir başlangıç.')}</Text>
                   {starter.premium_days > 0 ? <Text style={styles.item}>★ {t('{d} gün premium', { d: starter.premium_days })}</Text> : null}
-                  {starter.gold > 0 ? <Text style={[styles.item, { color: colors.gold }]}>◆ {t('{g} altın', { g: formatGold(starter.gold) })}</Text> : null}
+                  {starter.gold > 0 ? <Text style={[styles.item, { color: colors.gold }]}>◆ {t('{g} altın', { g: formatGoldInt(starter.gold) })}</Text> : null}
                   {starter.money > 0 ? <Text style={[styles.item, { color: colors.money }]}>● {t('{m} para', { m: formatGold(starter.money) })}</Text> : null}
                   <View style={{ flex: 1 }} />
                   <GameButton tone="gold" label={priceText(starter.price_try)} onPress={() => buyReal(starter)} disabled={busy} />
@@ -140,7 +140,7 @@ export default function Page() {
               ) : null}
             </View>
 
-            <PackRow title={t('Altın paketleri')} color={colors.gold} items={by('gold')} amount={(p) => t('{g} altın', { g: formatGold(p.gold) })} onBuy={buyReal} />
+            <PackRow title={t('Altın paketleri')} color={colors.gold} items={by('gold')} amount={(p) => t('{g} altın', { g: formatGoldInt(p.gold) })} onBuy={buyReal} />
             <PackRow title={t('Para paketleri')} color={colors.money} items={by('money')} amount={(p) => t('{m} para', { m: formatGold(p.money) })} onBuy={buyReal} />
             <Text style={styles.small}>{t('Altını günlük ödül, görevler ve eğitim savaşıyla ücretsiz de kazanabilirsin. Satın alımlar isteğe bağlıdır.')}</Text>
           </>

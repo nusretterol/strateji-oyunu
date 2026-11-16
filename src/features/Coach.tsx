@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { Animated, Easing, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { GameButton } from '@/components/ui';
-import { formatGold } from '@/game/format';
+import { formatGold, formatGoldInt } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { t } from '@/i18n';
 import { supabase } from '@/lib/supabase';
@@ -104,7 +104,7 @@ export function Coach() {
       setMsg(errorText(error));
       return;
     }
-    setMsg(t('Rehber · +{g} altın', { g: formatGold(Number(data)) }));
+    setMsg(t('Rehber · +{g} altın', { g: formatGoldInt(Number(data)) }));
     setTimeout(() => setMsg(null), 2500);
     await Promise.all([load(), refresh()]);
   }
@@ -142,7 +142,7 @@ export function Coach() {
           <Text style={styles.hint}>{msg ?? (ready ? t('Tamamladın! Ödülünü al.') : here ? `👉 ${hint}` : hint)}</Text>
           {ready ? (
             <Animated.View style={{ transform: [{ scale }] }}>
-              <GameButton tone="gold" label={t('Ödülü al · +{g} altın', { g: formatGold(current.gold) })} onPress={claim} disabled={busy} />
+              <GameButton tone="gold" label={t('Ödülü al · +{g} altın', { g: formatGoldInt(current.gold) })} onPress={claim} disabled={busy} />
             </Animated.View>
           ) : !here ? (
             <GameButton tone="xp" label={t('Oraya git ›')} onPress={() => router.navigate(route as Href)} />

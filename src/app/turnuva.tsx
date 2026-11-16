@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/Screen';
 import { Loading, Panel, PanelTitle } from '@/components/ui';
-import { formatGold } from '@/game/format';
+import { formatGold, formatGoldInt } from '@/game/format';
 import { formatDuration, useNow } from '@/game/useNow';
 import { t } from '@/i18n';
 import { supabase } from '@/lib/supabase';
@@ -60,9 +60,9 @@ export default function Turnuva() {
           <Panel style={styles.prize}>
             <Text style={styles.prizeTitle}>🏆 {t('Ödüller')}</Text>
             <Text style={styles.muted}>
-              {t('Hasar ve çalışmada ilk üç: {a} · {b} · {c} altın', { a: formatGold(data.rewards.g1), b: formatGold(data.rewards.g2), c: formatGold(data.rewards.g3) })}
+              {t('Hasar ve çalışmada ilk üç: {a} · {b} · {c} altın', { a: formatGoldInt(data.rewards.g1), b: formatGoldInt(data.rewards.g2), c: formatGoldInt(data.rewards.g3) })}
             </Text>
-            <Text style={styles.muted}>{t('Kazanan parti ve ordunun her üyesine {g} altın', { g: formatGold(data.rewards.group) })}</Text>
+            <Text style={styles.muted}>{t('Kazanan parti ve ordunun her üyesine {g} altın', { g: formatGoldInt(data.rewards.group) })}</Text>
             <View style={{ flex: 1 }} />
             <Text style={[styles.bold, { color: colors.enemy }]}>
               {t('Senin yerin: hasarda #{a} ({d}) · çalışmada #{b} ({w})', {
@@ -115,7 +115,7 @@ export default function Turnuva() {
                       <Text style={styles.bold} numberOfLines={1}>
                         {w.name}
                       </Text>
-                      <Text style={styles.small}>+{formatGold(w.gold)} {t('altın')}</Text>
+                      <Text style={styles.small}>+{formatGoldInt(w.gold)} {t('altın')}</Text>
                     </View>
                   );
                 })}

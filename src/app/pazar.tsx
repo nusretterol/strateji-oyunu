@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { GameButton, Loading, Panel, PanelTitle, ProgressBar } from '@/components/ui';
-import { formatAmount, formatGold } from '@/game/format';
+import { formatAmount, formatGold, formatGoldInt } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { resourceNames, resourceUnits, type Economy, type FactoryRow, type MyFactory, type ResourceKey } from '@/game/types';
 import { resourceColors } from '@/game/resourceColors';
@@ -30,7 +30,7 @@ const tabs: { key: Tab; label: string }[] = [
 
 function wageText(f: { resource: ResourceKey; per10_wage: number }) {
   return f.resource === 'gold'
-    ? `+${formatGold(f.per10_wage)} ${t('altın')}`
+    ? `+${formatGoldInt(f.per10_wage)} ${t('altın')}`
     : `+${formatAmount(f.per10_wage)} ${t('para')}`;
 }
 
@@ -348,7 +348,7 @@ function OwnFactory({
       ) : (
         <GameButton
           tone="gold"
-          label={t('Sv {l} · {m} + {g} altın', { l: f.level + 1, m: formatAmount(upMoney), g: formatGold(upGold) })}
+          label={t('Sv {l} · {m} + {g} altın', { l: f.level + 1, m: formatAmount(upMoney), g: formatGoldInt(upGold) })}
           onPress={() => act('upgrade_factory', { p_factory: f.id }, (lv) => t('{f} {l}. seviyeye çıktı', { f: f.name, l: String(lv) }))}
           disabled={busy || !canUpgrade}
         />

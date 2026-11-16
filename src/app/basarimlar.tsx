@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { GameButton, Loading, ProgressBar } from '@/components/ui';
-import { formatGold } from '@/game/format';
+import { formatGold, formatGoldInt } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { t } from '@/i18n';
 import { supabase } from '@/lib/supabase';
@@ -52,7 +52,7 @@ export default function Basarimlar() {
       setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
       return;
     }
-    setToast({ id: Date.now(), text: t('{i} {n} · +{g} altın', { i: a.icon, n: t(a.title), g: formatGold(Number(data)) }), tone: 'reward' });
+    setToast({ id: Date.now(), text: t('{i} {n} · +{g} altın', { i: a.icon, n: t(a.title), g: formatGoldInt(Number(data)) }), tone: 'reward' });
     await Promise.all([load(), refresh()]);
   }
 
@@ -88,12 +88,12 @@ export default function Basarimlar() {
                 {a.claimed ? (
                   <Text style={[styles.small, { color: colors.friend, fontWeight: '800' }]}>✓ {t('Kazanıldı')}</Text>
                 ) : a.ready ? (
-                  <GameButton tone="gold" label={t('Ödülü al · +{g} altın', { g: formatGold(a.gold) })} onPress={() => claim(a)} disabled={busy} />
+                  <GameButton tone="gold" label={t('Ödülü al · +{g} altın', { g: formatGoldInt(a.gold) })} onPress={() => claim(a)} disabled={busy} />
                 ) : (
                   <>
                     <ProgressBar value={a.threshold > 0 ? a.progress / a.threshold : 0} color={colors.xp} height={6} />
                     <Text style={styles.small}>
-                      {formatGold(a.progress)} / {formatGold(a.threshold)} · +{formatGold(a.gold)} {t('altın')}
+                      {formatGoldInt(a.progress)} / {formatGoldInt(a.threshold)} · +{formatGoldInt(a.gold)} {t('altın')}
                     </Text>
                   </>
                 )}

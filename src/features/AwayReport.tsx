@@ -4,7 +4,7 @@ import { AppState, Modal, Pressable, ScrollView, StyleSheet, Text, View } from '
 
 import { GameButton, Panel, PanelTitle } from '@/components/ui';
 import { HeadlineTicker, headlineText, timeAgo, type Headline } from '@/features/Headlines';
-import { formatGold } from '@/game/format';
+import { formatGold, formatGoldInt } from '@/game/format';
 import { useGame } from '@/game/GameProvider';
 import { resourceColors } from '@/game/resourceColors';
 import { perkNames, resourceNames, type PerkTraining, type ResourceKey } from '@/game/types';
@@ -95,7 +95,7 @@ function dutyText(d: Duty): { text: string; color: string; icon: string } {
     case 'reports':
       return { text: t('İncelenmeyi bekleyen {n} sohbet şikayeti var', { n: d.n }), color: colors.shop, icon: '⚑' };
     case 'state_budget':
-      return { text: t('Devlet bütçesi: {g} altın · {m} para', { g: formatGold(d.gold), m: formatGold(d.money) }), color: colors.money, icon: '◈' };
+      return { text: t('Devlet bütçesi: {g} altın · {m} para', { g: formatGoldInt(d.gold), m: formatGoldInt(d.money) }), color: colors.money, icon: '◈' };
     case 'army_order': {
       const target = d.war === 'training' ? t('Eğitim savaşı') : d.war === 'revolution' ? t('{r} devrimi', { r: d.region ?? '' }) : t('{r} cephesi', { r: d.region ?? '' });
       return { text: t('{a} emri: {w} · {s}', { a: d.army, w: target, s: d.side === 'attacker' ? t('saldır') : t('savun') }), color: colors.enemy, icon: '➤' };

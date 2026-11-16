@@ -757,4 +757,31 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 select public.send_dm('Nusret', 'eski yazışmaya sınır yok') > 0 as eski_yazisma_serbest;
 reset role;
+-- 26) Özel mesaj şikayeti
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.report_dm((select id from public.dm_messages where body = 'tamam'), 'hakaret');
+do $$ begin
+  perform public.report_dm((select id from public.dm_messages where body = 'eski yazışmaya sınır yok' and sender_id = '00000000-0000-0000-0000-000000000002' limit 1) * 0 + (select min(id) from public.dm_messages where sender_id = '00000000-0000-0000-0000-000000000001'), null);
+  raise exception 'HATA: kendi mesajını şikayet etti';
+exception when others then
+  if sqlerrm <> 'mesaj bulunamadı' then raise; end if;
+end $$;
+select jsonb_array_length(public.mod_dm_reports()) = 1 as sikayet_panelde \gset dr_
+\if :dr_sikayet_panelde
+\else
+  \echo 'HATA: özel mesaj şikayeti panele düşmedi'
+  select 1/0;
+\endif
+select jsonb_array_length(public.mod_dm_reports()->0->'context') >= 1 as baglam_var;
+select public.mod_resolve_dm_report((public.mod_dm_reports()->0->>'report_id')::bigint, false);
+select jsonb_array_length(public.mod_dm_reports()) = 0 as sikayet_kapandi;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+do $$ begin
+  perform public.mod_dm_reports();
+  raise exception 'HATA: oyuncu şikayet panelini gördü';
+exception when others then
+  if sqlerrm like 'HATA%' then raise; end if;
+end $$;
+reset role;
 \echo 'TESTLER TAMAM'

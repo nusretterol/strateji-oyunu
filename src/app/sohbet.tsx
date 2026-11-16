@@ -181,6 +181,21 @@ export default function Sohbet() {
     ]);
   }
 
+  // Gelen özel mesaja uzun basınca: şikayet et (moderatör yalnızca bu mesajı ve öncesindeki 3 mesajı görür)
+  function dmMenu(m: Dm) {
+    if (m.mine) return;
+    const report = (reason: string) => async () => {
+      const { error } = await supabase.rpc('report_dm', { p_message: m.id, p_reason: reason });
+      setToast({ id: Date.now(), text: error ? errorText(error) : t('Şikayetin alındı'), tone: error ? 'error' : 'reward' });
+    };
+    Alert.alert(t('Şikayet et'), t('Bu mesaj moderatörlere gönderilir. Neden şikayet ediyorsun?'), [
+      { text: t('Hakaret / taciz'), onPress: report('hakaret') },
+      { text: t('Dolandırıcılık'), onPress: report('dolandırıcılık') },
+      { text: t('Spam'), onPress: report('spam') },
+      { text: t('Vazgeç'), style: 'cancel' },
+    ]);
+  }
+
   if (!player) return null;
   const cur = channels.find((c) => c.key === current);
   // Profilden gelinen kişiyle henüz yazışma yoksa listede geçici olarak gösterilir
@@ -306,13 +321,13 @@ export default function Sohbet() {
                     ) : null}
                     {thread.items.length === 0 ? <Text style={styles.small}>{t('Henüz mesaj yok. İlk mesajı sen yaz.')}</Text> : null}
                     {thread.items.map((m) => (
-                      <View key={m.id} style={[styles.msg, m.mine && styles.msgMine]}>
+                      <Pressable key={m.id} onLongPress={() => dmMenu(m)} delayLongPress={350} style={[styles.msg, m.mine && styles.msgMine]}>
                         <Text style={styles.body}>{m.body}</Text>
                         <Text style={[styles.time, { alignSelf: 'flex-end' }]}>
                           {timeOf(m.at)}
                           {m.mine ? (m.read ? `  ${t('görüldü')}` : '  ✓') : ''}
                         </Text>
-                      </View>
+                      </Pressable>
                     ))}
                   </>
                 )

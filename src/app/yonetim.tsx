@@ -17,6 +17,16 @@ type Overview = {
   actions: { at: string; action: string; details: Record<string, unknown> | null; admin: string | null; target: string | null }[];
   config: { key: string; value: number; note: string | null }[];
 };
+type DmReport = {
+  report_id: number;
+  message_id: number;
+  author: string;
+  reporter: string;
+  body: string;
+  at: string;
+  reason: string | null;
+  context: { body: string; at: string }[];
+};
 type PlayerFile = {
   nickname: string;
   role: string;
@@ -39,6 +49,8 @@ type Tab = 'genel' | 'oyuncu' | 'ayarlar';
 const actionNames: Record<string, string> = {
   delete_message: 'mesaj sildi',
   dismiss_report: 'şikayeti kapattı',
+  delete_dm: 'özel mesaj sildi',
+  dismiss_dm_report: 'özel mesaj şikayetini kapattı',
   mute: 'susturdu',
   unmute: 'susturmayı kaldırdı',
   ban: 'banladı',
@@ -58,17 +70,19 @@ export default function Yonetim() {
   const { player, refresh } = useGame();
   const [tab, setTab] = useState<Tab>('genel');
   const [data, setData] = useState<Overview | null>(null);
+  const [dmReports, setDmReports] = useState<DmReport[]>([]);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<ToastMsg | null>(null);
   const clearToast = useCallback(() => setToast(null), []);
 
   const load = useCallback(async () => {
-    const { data: d, error } = await supabase.rpc('mod_overview');
+    const [{ data: d, error }, dm] = await Promise.all([supabase.rpc('mod_overview'), supabase.rpc('mod_dm_reports')]);
     if (error) {
       setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
       return;
     }
     setData(d as Overview);
+    setDmReports((dm.data as DmReport[] | null) ?? []);
   }, []);
 
   useFocusEffect(
@@ -113,7 +127,7 @@ export default function Yonetim() {
               onPress={() => setTab(t)}
               style={[styles.tab, tab === t && styles.tabActive]}>
               <Text style={[styles.tabText, tab === t && { color: colors.enemy }]}>
-                {t === 'genel' ? `Genel${data && data.reports.length ? ` · ${data.reports.length} şikayet` : ''}` : t === 'oyuncu' ? 'Oyuncu' : 'Oyun ayarları'}
+                {t === 'genel' ? `Genel${data && data.reports.length + dmReports.length ? ` · ${data.reports.length + dmReports.length} şikayet` : ''}` : t === 'oyuncu' ? 'Oyuncu' : 'Oyun ayarları'}
               </Text>
             </Pressable>
           ))}
@@ -121,7 +135,7 @@ export default function Yonetim() {
         {!data ? (
           <ActivityIndicator color={colors.enemy} />
         ) : tab === 'genel' ? (
-          <General data={data} busy={busy} run={run} />
+          <General data={data} dmReports={dmReports} busy={busy} run={run} />
         ) : tab === 'oyuncu' ? (
           <PlayerTab admin={admin} busy={busy} run={run} notify={(t, tone) => setToast({ id: Date.now(), text: t, tone })} />
         ) : (
@@ -135,7 +149,7 @@ export default function Yonetim() {
 
 type Run = (fn: string, args: Record<string, unknown>, ok: string) => Promise<boolean>;
 
-function General({ data, busy, run }: { data: Overview; busy: boolean; run: Run }) {
+function General({ data, dmReports, busy, run }: { data: Overview; dmReports: DmReport[]; busy: boolean; run: Run }) {
   const s = data.stats;
   return (
     <View style={styles.cols}>
@@ -173,6 +187,38 @@ function General({ data, busy, run }: { data: Overview; busy: boolean; run: Run 
                   disabled={busy}
                 />
                 <GameButton tone="xp" label="Sorun yok" onPress={() => run('mod_resolve_report', { p_report: r.report_id }, 'Şikayet kapatıldı')} disabled={busy} />
+              </View>
+            </View>
+          ))}
+        </Panel>
+        <Panel>
+          <PanelTitle>Şikayet edilen özel mesajlar</PanelTitle>
+          <Text style={styles.small}>Yalnızca şikayet edilen mesaj ve aynı kişinin şikayetçiye attığı önceki 3 mesaj görünür.</Text>
+          {dmReports.length === 0 ? <Text style={styles.small}>Açık şikayet yok.</Text> : null}
+          {dmReports.map((r) => (
+            <View key={r.report_id} style={styles.card}>
+              <Text style={styles.bold}>
+                {r.author} <Text style={styles.small}>→ {r.reporter} · {dt(r.at)}{r.reason ? ` · “${r.reason}”` : ''}</Text>
+              </Text>
+              {r.context.map((c, i) => (
+                <Text key={i} style={styles.small}>
+                  {dt(c.at)} · {c.body}
+                </Text>
+              ))}
+              <Text style={styles.body}>{r.body}</Text>
+              <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+                <GameButton tone="enemy" label="Sil" onPress={() => run('mod_resolve_dm_report', { p_report: r.report_id, p_delete: true }, 'Mesaj silindi')} disabled={busy} />
+                <GameButton
+                  tone="gold"
+                  label="Sil + 24 saat sustur"
+                  onPress={async () => {
+                    if (await run('mod_mute', { p_nickname: r.author, p_minutes: 1440, p_reason: 'özel mesaj şikayeti' }, `${r.author} susturuldu`)) {
+                      await run('mod_resolve_dm_report', { p_report: r.report_id, p_delete: true }, 'Mesaj silindi, oyuncu susturuldu');
+                    }
+                  }}
+                  disabled={busy}
+                />
+                <GameButton tone="xp" label="Sorun yok" onPress={() => run('mod_resolve_dm_report', { p_report: r.report_id, p_delete: false }, 'Şikayet kapatıldı')} disabled={busy} />
               </View>
             </View>
           ))}

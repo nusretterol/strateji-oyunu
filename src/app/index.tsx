@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { HeadlineTicker, type Headline } from '@/features/Headlines';
+import { ChatCard, FrontCard, MarketCard, RegionCard, type HomeOverview } from '@/features/HomeWidgets';
 import { QuestsPanel, type Quests } from '@/features/QuestsPanel';
 import { GameButton, Panel, PanelTitle, ProgressBar } from '@/components/ui';
 import { formatAmount, formatGold } from '@/game/format';
@@ -31,13 +32,19 @@ export default function AnaUs() {
   }, []);
 
   const [news, setNews] = useState<Headline[]>([]);
+  const [home, setHome] = useState<HomeOverview | null>(null);
+  const loadHome = useCallback(async () => {
+    const { data } = await supabase.rpc('home_overview');
+    if (data) setHome(data as HomeOverview);
+  }, []);
   useFocusEffect(
     useCallback(() => {
       loadQuests();
+      loadHome();
       supabase.rpc('headlines').then(({ data }) => {
         if (Array.isArray(data)) setNews(data as Headline[]);
       });
-    }, [loadQuests]),
+    }, [loadQuests, loadHome]),
   );
 
   // Görev ve rehber ödülleri için ortak çağrı
@@ -89,6 +96,24 @@ export default function AnaUs() {
     await Promise.all([refresh(), loadQuests()]);
   }
 
+  async function hit(energy: number) {
+    if (!home?.front) return;
+    setBusy(true);
+    const { data, error } = await supabase.rpc('hit_war', { p_war: home.front.id, p_side: home.front.side, p_energy: energy, p_weapon: null });
+    setBusy(false);
+    if (error) {
+      setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
+      return;
+    }
+    const r = data as { damage: number; xp: number; gold: number };
+    setToast({
+      id: Date.now(),
+      text: `${t('{d} hasar · +{x} XP', { d: formatGold(r.damage), x: r.xp })}${Number(r.gold) > 0 ? ` · +${formatGold(r.gold)} ${t('altın')}` : ''}`,
+      tone: 'reward',
+    });
+    await Promise.all([refresh(), loadHome(), loadQuests()]);
+  }
+
   async function rush() {
     setBusy(true);
     const { data, error } = await supabase.rpc('rush_perk');
@@ -124,11 +149,13 @@ export default function AnaUs() {
               <Stat label={t('Dayanık.')} value={player.endurance} />
             </View>
             <View style={{ flexDirection: 'row', gap: 6 }}>
-              <Pressable accessibilityRole="button" onPress={() => router.push(`/oyuncu/${encodeURIComponent(player.nickname)}` as Href)} style={styles.chipLink}>
-                <Text style={[styles.small, { color: colors.text, fontWeight: '800' }]}>{t('Profilim')}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel={t('Seviye sıralaması')} onPress={() => router.push('/siralama?k=level' as Href)} style={styles.chipLink}>
+                <Text style={[styles.rankNum, { color: colors.xp }]}>#{home?.ranks.level ?? '…'}</Text>
+                <Text style={styles.small}>{t('Seviye')}</Text>
               </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => router.push('/siralama' as Href)} style={styles.chipLink}>
-                <Text style={[styles.small, { color: colors.gold, fontWeight: '800' }]}>🏆 {t('Sıralama')}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel={t('Hasar sıralaması')} onPress={() => router.push('/siralama?k=damage' as Href)} style={styles.chipLink}>
+                <Text style={[styles.rankNum, { color: colors.enemy }]}>#{home?.ranks.damage ?? '…'}</Text>
+                <Text style={styles.small}>{t('Hasar')}</Text>
               </Pressable>
             </View>
             <LangSwitch />
@@ -216,6 +243,14 @@ export default function AnaUs() {
 
           <QuestsPanel data={quests} busy={busy} act={act} now={now} />
         </View>
+        {home ? (
+          <View style={styles.strip}>
+            <FrontCard front={home.front} per10={home.per_10} energy={player.energy} step={workEnergy} now={now} busy={busy} onHit={hit} />
+            <RegionCard region={home.region} />
+            <MarketCard market={home.market} />
+            <ChatCard chat={home.chat} online={home.online} />
+          </View>
+        ) : null}
         <HeadlineTicker items={news} />
       </Screen>
       <Toast msg={toast} onDone={clearToast} />
@@ -257,7 +292,9 @@ const styles = StyleSheet.create({
   muted: { color: colors.muted, fontSize: 12 },
   bold: { color: colors.text, fontSize: 14, fontWeight: '700' },
   small: { color: colors.faint, fontSize: 11 },
-  chipLink: { flex: 1, minHeight: 36, borderRadius: 8, backgroundColor: colors.panelAlt, alignItems: 'center', justifyContent: 'center' },
+  chipLink: { flex: 1, minHeight: 48, borderRadius: 8, backgroundColor: colors.panelAlt, alignItems: 'center', justifyContent: 'center' },
+  rankNum: { fontSize: 16, fontWeight: '900' },
+  strip: { flexDirection: 'row', gap: 10 },
   autoRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 },
   switch: { width: 44, height: 26, borderRadius: 13, backgroundColor: colors.line, padding: 3, alignItems: 'flex-start', justifyContent: 'center' },
   knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.text },

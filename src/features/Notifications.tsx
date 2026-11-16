@@ -55,6 +55,30 @@ export function notificationText(n: Item): { text: string; icon: keyof typeof Io
         icon: 'trophy',
         color: colors.gold,
       };
+    case 'article_reward':
+      return { text: t('Makalen {l} beğeniye ulaştı · +{g} altın: {t}', { l: p.likes, g: formatGold(p.gold), t: String(p.title ?? '') }), icon: 'heart', color: colors.gold };
+    case 'article_week':
+      return { text: t('Makalen haftanın makalesi seçildi! +{g} altın: {t}', { g: formatGold(p.gold), t: String(p.title ?? '') }), icon: 'medal', color: colors.gold };
+    case 'treaty_offer':
+      return {
+        text: p.kind === 'peace' ? t('{s} barış antlaşması öneriyor. Meclis kabul edebilir.', { s: trName(String(p.state ?? '')) }) : t('{s} askeri ittifak öneriyor. Meclis kabul edebilir.', { s: trName(String(p.state ?? '')) }),
+        icon: 'mail',
+        color: colors.gold,
+      };
+    case 'treaty_signed':
+      return {
+        text: p.kind === 'peace' ? t('{s} ile barış antlaşması imzalandı ({d} gün).', { s: trName(String(p.state ?? '')), d: p.days }) : t('{s} ile askeri ittifak kuruldu ({d} gün).', { s: trName(String(p.state ?? '')), d: p.days }),
+        icon: 'ribbon',
+        color: colors.friend,
+      };
+    case 'treaty_ended':
+      return {
+        text: p.kind === 'peace' ? t('{s} barış antlaşmasını feshetti.', { s: trName(String(p.state ?? '')) }) : t('{s} askeri ittifakı feshetti.', { s: trName(String(p.state ?? '')) }),
+        icon: 'close-circle',
+        color: colors.enemy,
+      };
+    case 'ally_attacked':
+      return { text: t('Müttefikimiz {a} saldırı altında: {r}. Yardıma koş!', { a: trName(String(p.ally ?? '')), r: region }), icon: 'shield', color: colors.enemy };
     case 'article_new':
       return { text: t('{p} yeni makale yayımladı: {t}', { p: String(p.paper ?? ''), t: String(p.title ?? '') }), icon: 'newspaper', color: colors.money };
     case 'article_comment':

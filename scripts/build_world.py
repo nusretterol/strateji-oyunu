@@ -28,8 +28,16 @@ COUNTRIES = {
     'IRN': ('İran', '#9BD34D', 'Tahran', 2, 2),
     'IRQ': ('Irak', '#D9A066', 'Bağdat', 2, 3),
     'SYR': ('Suriye', '#C792EA', 'Şam', 1, 1),
-    'CYN': ('KKTC', '#FF5A6E', 'Kuzey Kıbrıs', 3, 0),
+    'CYN': ('KKTC', '#FF5A6E', 'Lefkoşa', 3, 0),
     'CYP': ('Güney Kıbrıs', '#A9B8CC', 'Güney Lefkoşa', 3, 0),
+}
+# Natural Earth'te tek parça olan bölgeler, ilçe merkezlerine göre (Voronoi) bölünür.
+# Kıyı ve ülke sınırı aynen korunur; yalnızca ilçeler arası çizgiler yaklaşıktır.
+SPLIT = {
+    'Northern Cyprus': [
+        ('Lefkoşa', 33.36, 35.19), ('Girne', 33.32, 35.34), ('Gazimağusa', 33.94, 35.12),
+        ('Güzelyurt', 32.99, 35.20), ('İskele', 33.89, 35.29), ('Lefke', 32.85, 35.11),
+    ],
 }
 # İngiliz üsleri bulundukları Güney Kıbrıs bölgesine katılır
 ALIAS_A3 = {'ESB': 'CYP', 'WSB': 'CYP'}
@@ -58,7 +66,7 @@ SUFFIXES = [' Eyaleti', ' İdari Bölgesi', ' Bölgesi', ' kazası', ' İli', ' 
 # Natural Earth'teki Türkiye il adları → oyundaki ad (yalnız sınır komşuluğu hesabı için)
 TR_FIX = {'K. Maras': 'Kahramanmaraş', 'Kinkkale': 'Kırıkkale', 'Zinguldak': 'Zonguldak', 'Afyonkarahisar': 'Afyonkarahisar'}
 # Deniz yolları (kara sınırı yok ama yakın)
-SEA = [('Kuzey Kıbrıs', 'Mersin'), ('Kuzey Kıbrıs', 'Hatay'), ('Baf', 'Antalya'), ('Kuzey Ege', 'İzmir'), ('Kuzey Ege', 'Çanakkale'), ('Güney Ege', 'Muğla'), ('Girit', 'Güney Ege'),
+SEA = [('Girne', 'Mersin'), ('İskele', 'Hatay'), ('Baf', 'Antalya'), ('Kuzey Ege', 'İzmir'), ('Kuzey Ege', 'Çanakkale'), ('Güney Ege', 'Muğla'), ('Girit', 'Güney Ege'),
        ('Girit', 'Attika'), ('İstanbul', 'Yalova'), ('Çanakkale', 'Tekirdağ')]
 
 
@@ -93,6 +101,31 @@ for f in tr_feats:
     items.append((name, 'TUR', multi(f['geometry'])))
 
 ne = json.load(open(NE_SRC, encoding='utf-8'))['features']
+
+
+def split_feature(f, seeds):
+    # shapely yalnızca bölme gerektiğinde gerekir
+    from shapely.geometry import MultiPoint, Point, mapping, shape
+    from shapely.ops import voronoi_diagram
+    geom = shape(f['geometry'])
+    cells = voronoi_diagram(MultiPoint([(lon, lat) for _, lon, lat in seeds]), envelope=geom.envelope.buffer(1))
+    out = []
+    for name, lon, lat in seeds:
+        cell = next(c for c in cells.geoms if c.contains(Point(lon, lat)))
+        part = geom.intersection(cell)
+        g = mapping(part)
+        if g['type'] == 'GeometryCollection':
+            polys = [x for x in part.geoms if x.geom_type in ('Polygon', 'MultiPolygon')]
+            g = mapping(polys[0]) if len(polys) == 1 else {'type': 'MultiPolygon', 'coordinates': [c for x in polys for c in (mapping(x)['coordinates'] if x.geom_type == 'MultiPolygon' else [mapping(x)['coordinates']])]}
+        # Koordinatları 6 haneye yuvarla: ortak kenarlar iki parçada aynı noktayı paylaşsın
+        def rnd(c):
+            return [rnd(x) for x in c] if isinstance(c[0], (list, tuple)) else [round(c[0], 6), round(c[1], 6)]
+        g = {'type': g['type'], 'coordinates': rnd(g['coordinates'])}
+        out.append({'type': 'Feature', 'properties': dict(f['properties'], name=name, name_tr=name), 'geometry': g})
+    return out
+
+
+ne = [x for f in ne for x in (split_feature(f, SPLIT[f['properties']['name']]) if f['properties'].get('name') in SPLIT else [f])]
 ne_items = []  # komşuluk hesabı için: (ad, ülke, polygonlar)
 tr_by_fold = {fold(n): n for n in tr_names}
 for f in ne:

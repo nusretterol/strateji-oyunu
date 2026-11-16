@@ -27,6 +27,14 @@ export type ArticleCard = {
   liked: boolean;
 };
 type Paper = { id: number; name: string; description: string | null; subscribers: number; owner: string; mine: boolean; subscribed: boolean; articles: number };
+type Awards = {
+  week_gold: number;
+  min_likes: number;
+  like_gold: Record<'10' | '25' | '50', number>;
+  ends_at: string;
+  last: { id: number | null; title: string; paper: string; likes: number; gold: number; author: string } | null;
+  leader: { id: number; title: string; likes: number; author: string; paper: string } | null;
+};
 type PaperInfo = { paper: Paper | null; cost: number; min_level: number; cooldown_sec: number; my_level: number; next_article_at: string | null };
 
 type Tab = 'top' | 'new' | 'state' | 'subs' | 'mine' | 'paper';
@@ -50,6 +58,7 @@ export default function Gazete() {
   const [failed, setFailed] = useState(false);
   const [mine, setMine] = useState<PaperInfo | null>(null);
   const [viewed, setViewed] = useState<Paper | null>(null);
+  const [awards, setAwards] = useState<Awards | null>(null);
   const [toast, setToast] = useState<ToastMsg | null>(null);
   const clearToast = useCallback(() => setToast(null), []);
   const notify = useCallback((text: string, tone: 'reward' | 'error') => setToast({ id: Date.now(), text, tone }), []);
@@ -86,6 +95,7 @@ export default function Gazete() {
         kind = 'paper';
         paperId = Number(paperParam);
       }
+      if (tab === 'top' && offset === 0) supabase.rpc('newspaper_awards').then(({ data: a }) => setAwards((a as Awards | null) ?? null));
       const { data, error } = await supabase.rpc('articles_feed', { p_kind: kind, p_newspaper: paperId, p_offset: offset });
       if (error) {
         setFailed(true);
@@ -159,6 +169,8 @@ export default function Gazete() {
           </Panel>
         ) : null}
 
+        {tab === 'top' && awards ? <AwardsPanel a={awards} /> : null}
+
         {tab === 'mine' ? <MyPaper info={mine} onChanged={() => load(0)} notify={notify} reloadInfo={loadMine} /> : null}
 
         {!items ? (
@@ -209,6 +221,42 @@ export function ArticleTile({ a }: { a: ArticleCard }) {
         </Text>
       </View>
     </Pressable>
+  );
+}
+
+// Haftanın makalesi: geçen haftanın kazananı, bu haftanın lideri ve beğeni ödülleri
+function AwardsPanel({ a }: { a: Awards }) {
+  const now = useNow();
+  const open = (id: number) => router.navigate({ pathname: '/makale/[id]', params: { id: String(id) } });
+  return (
+    <Panel style={styles.awards}>
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text style={[styles.bold, { color: colors.gold }]}>🏅 {t('Haftanın makalesi · {g} altın', { g: a.week_gold })}</Text>
+        {a.leader ? (
+          <Pressable accessibilityRole="link" onPress={() => open(a.leader!.id)} style={styles.awardLink}>
+            <Text style={styles.muted} numberOfLines={1}>
+              {t('Bu hafta önde: {t} · {u} · ♥ {l}', { t: a.leader.title, u: a.leader.author, l: a.leader.likes })}
+            </Text>
+          </Pressable>
+        ) : (
+          <Text style={styles.muted}>{t('Bu hafta henüz makale yok.')}</Text>
+        )}
+        {a.last?.id ? (
+          <Pressable accessibilityRole="link" onPress={() => open(a.last!.id!)} style={styles.awardLink}>
+            <Text style={styles.small} numberOfLines={1}>
+              {t('Geçen haftanın kazananı: {t} · {u} (+{g} altın)', { t: a.last.title, u: a.last.author, g: a.last.gold })}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <View style={{ alignItems: 'flex-end', gap: 4 }}>
+        <Text style={styles.small}>{t('Bitimine {t}', { t: formatDuration(Math.max(0, new Date(a.ends_at).getTime() - now)) })}</Text>
+        <Text style={styles.small}>{t('En az {n} beğeni gerekir', { n: a.min_likes })}</Text>
+        <Text style={[styles.small, { color: colors.gold }]}>
+          {t('Beğeni ödülü: 10 → {a} · 25 → {b} · 50 → {c} altın', { a: a.like_gold['10'], b: a.like_gold['25'], c: a.like_gold['50'] })}
+        </Text>
+      </View>
+    </Panel>
   );
 }
 
@@ -331,6 +379,7 @@ function MyPaper({ info, onChanged, notify, reloadInfo }: { info: PaperInfo | nu
           <Text style={[styles.small, { color: colors.gold }]}>{t('Yeni makale için {t} bekle.', { t: formatDuration(wait) })}</Text>
         ) : null}
         <GameButton label={t('Yayımla')} onPress={publish} disabled={busy || !ready} />
+        <Text style={styles.small}>{t('Makalen 10, 25 ve 50 beğenide altın kazandırır; haftanın en çok beğenilen makalesine ayrıca ödül var.')}</Text>
       </Panel>
     </View>
   );
@@ -361,6 +410,8 @@ const styles = StyleSheet.create({
   },
   tileTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },
   paperHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  awards: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: colors.gold },
+  awardLink: { minHeight: 44, justifyContent: 'center' },
   paperName: { color: colors.text, fontSize: 18, fontWeight: '900' },
   section: { color: colors.muted, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.5 },
   body: { color: colors.text, fontSize: 14 },

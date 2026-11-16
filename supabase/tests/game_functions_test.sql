@@ -868,4 +868,157 @@ select public.delete_article(:mk_makale);
 select public.article_get(:mk_makale) is null as makale_silindi;
 reset role;
 select count(*) = 1 as gazete_ucreti_defterde from public.ledger where reason = 'newspaper';
+-- 28) Diplomasi: barış, ittifak, savaş engeli, fesih
+update public.players set muted_until = null, banned_until = null where nickname in ('Nusret', 'Isci');
+select home_region_id as isci_home2 from public.players where nickname = 'Isci' \gset
+-- Isci Yunanistan vatandaşı ve başkanı olur (tek oy: kanunlar hemen geçer)
+update public.players set home_region_id = (select id from public.regions where name = 'Doğu Makedonya') where nickname = 'Isci';
+delete from public.parliament_seats where player_id = (select id from public.players where nickname = 'Isci');
+delete from public.party_members where player_id = (select id from public.players where nickname = 'Isci');
+update public.states set leader_id = (select id from public.players where nickname = 'Isci') where name = 'Yunanistan';
+select (select leader_id from public.states where name = 'Türkiye') = '00000000-0000-0000-0000-000000000001' as nusret_baskan \gset tb_
+\if :tb_nusret_baskan
+\else
+  update public.states set leader_id = '00000000-0000-0000-0000-000000000001' where name = 'Türkiye';
+\endif
+delete from public.parliament_seats where state_id = (select id from public.states where name = 'Türkiye');
+update public.laws set status = 'rejected', finished_at = now() where status = 'voting';
+select id as yunan from public.states where name = 'Yunanistan' \gset
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.propose_law('treaty', jsonb_build_object('state_id', :yunan, 'type', 'peace')) as baris_kanunu \gset
+reset role;
+select status = 'passed' as baris_onerildi from public.laws where id = :baris_kanunu \gset bo_
+\if :bo_baris_onerildi
+\else
+  \echo 'HATA: barış önerisi kanunu geçmedi'
+  select note from public.laws where id = :baris_kanunu;
+  select 1/0;
+\endif
+select count(*) = 1 as teklif_bildirimi from public.notifications where kind = 'treaty_offer' and player_id = (select id from public.players where nickname = 'Isci');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+do $$ begin
+  perform public.propose_law('treaty', jsonb_build_object('state_id', (select (s->>'id')::bigint from jsonb_array_elements(public.diplomacy_overview()->'states') s where s->>'name' = 'Yunanistan'), 'type', 'peace'));
+  raise exception 'HATA: aynı öneri iki kez yapıldı';
+exception when others then
+  if sqlerrm <> 'bu devletle bu türde açık bir antlaşma zaten var' then raise; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select (public.diplomacy_overview()->'mine'->0->>'direction') = 'in' as gelen_oneri;
+select public.propose_law('treaty_accept', jsonb_build_object('treaty_id', (public.diplomacy_overview()->'mine'->0->>'id')::bigint)) > 0 as kabul_kanunu;
+select (public.diplomacy_overview()->'mine'->0->>'status') = 'active' as baris_yururlukte \gset by_
+\if :by_baris_yururlukte
+\else
+  \echo 'HATA: barış yürürlüğe girmedi'
+  select 1/0;
+\endif
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+do $$ begin
+  perform public.propose_law('war', jsonb_build_object('region_id', (select id from public.regions where name = 'Doğu Makedonya')));
+  raise exception 'HATA: barış varken savaş önerildi';
+exception when others then
+  if sqlerrm <> 'bu devletle antlaşmamız var' then raise; end if;
+end $$;
+-- İttifak
+select public.propose_law('treaty', jsonb_build_object('state_id', :yunan, 'type', 'alliance')) > 0 as ittifak_onerildi;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.propose_law('treaty_accept', jsonb_build_object('treaty_id',
+  (select (t->>'id')::bigint from jsonb_array_elements(public.diplomacy_overview()->'mine') t where t->>'kind' = 'alliance'))) > 0 as ittifak_kabul;
+reset role;
+select private.is_ally((select id from public.states where name = 'Türkiye'), :yunan) as muttefik \gset mu_
+\if :mu_muttefik
+\else
+  \echo 'HATA: ittifak kurulmadı'
+  select 1/0;
+\endif
+-- Müttefik bonusu: Isci (Yunan) Türkiye'nin savunduğu bir savaşta savunmada vurur
+insert into public.wars (kind, region_id, attacker_state_id, defender_state_id, ends_at)
+  select 'attack', g.id, (select id from public.states where name = 'Bulgaristan'), g.state_id, now() + interval '1 hour'
+  from public.regions g where g.name = 'Edirne' returning id as muttefik_savas \gset
+select count(*) >= 1 as muttefik_bildirimi from public.notifications where kind = 'ally_attacked' and player_id = (select id from public.players where nickname = 'Isci');
+update public.players set energy = 1000, region_id = home_region_id, travel_to = null where nickname = 'Isci';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select (public.hit_war(:muttefik_savas, 'defender', 10)->>'damage')::bigint as bonuslu \gset
+reset role;
+update public.treaties set status = 'ended' where kind = 'alliance';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select (public.hit_war(:muttefik_savas, 'defender', 10)->>'damage')::bigint as bonussuz \gset
+reset role;
+select :bonuslu = round(:bonussuz * 1.1) as ittifak_bonusu \gset ib_
+\if :ib_ittifak_bonusu
+\else
+  \echo 'HATA: ittifak hasar bonusu yanlış' :bonuslu :bonussuz
+  select 1/0;
+\endif
+update public.wars set finished_at = now(), winner = 'defender' where id = :muttefik_savas;
+-- Fesih
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.propose_law('treaty_end', jsonb_build_object('treaty_id',
+  (select (t->>'id')::bigint from jsonb_array_elements(public.diplomacy_overview()->'mine') t where t->>'kind' = 'peace'))) > 0 as fesih;
+select jsonb_array_length(public.diplomacy_overview()->'mine') = 0 as antlasma_kalmadi;
+reset role;
+select count(*) = 1 as fesih_bildirimi from public.notifications where kind = 'treaty_ended' and player_id = (select id from public.players where nickname = 'Isci');
+update public.states set leader_id = null where name = 'Yunanistan';
+update public.players set home_region_id = :isci_home2 where nickname = 'Isci';
+
+-- 29) Gazete ödülleri: beğeni eşiği ve haftanın makalesi
+update public.game_config set value = 1 where key = 'article_min_level';
+update public.game_config set value = 0 where key = 'article_cooldown_sec';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.publish_article('Ödül makalesi', 'Beğeni eşiği ödülünü deneyen bir makale gövdesi.') as odul_makale \gset
+reset role;
+-- 10 sahte okuru beğenmeye hazırla
+insert into auth.users (id) select ('00000000-0000-0000-0002-' || lpad(g::text, 12, '0'))::uuid from generate_series(1, 10) g on conflict do nothing;
+insert into public.players (id, nickname, home_region_id, region_id)
+  select ('00000000-0000-0000-0002-' || lpad(g::text, 12, '0'))::uuid, 'Okur' || g, p.home_region_id, p.region_id
+  from generate_series(1, 10) g, (select home_region_id, region_id from public.players where nickname = 'Nusret') p
+  on conflict do nothing;
+select coalesce(gold, 0) as altin_once from public.players where nickname = 'Nusret' \gset
+do $$
+declare i int;
+begin
+  for i in 1..10 loop
+    perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0002-' || lpad(i::text, 12, '0'), true);
+    perform public.like_article((select max(id) from public.articles), true);
+  end loop;
+end $$;
+select (select gold from public.players where nickname = 'Nusret') - :altin_once = 5 as esik_odulu \gset eo_
+\if :eo_esik_odulu
+\else
+  \echo 'HATA: 10 beğeni ödülü ödenmedi'
+  select 1/0;
+\endif
+-- Beğeniyi geri alıp tekrar vermek ikinci kez ödemez
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0002-000000000001', false);
+select public.like_article(:odul_makale, false);
+select public.like_article(:odul_makale, true);
+select (select gold from public.players where nickname = 'Nusret') - :altin_once = 5 as cift_odul_yok \gset co_
+\if :co_cift_odul_yok
+\else
+  \echo 'HATA: eşik ödülü iki kez ödendi'
+  select 1/0;
+\endif
+-- Haftanın makalesi: makaleyi geçen haftaya taşı ve ödülü dağıt
+update public.articles set created_at = (private.week_tr() - 3)::timestamp at time zone 'Europe/Istanbul' where id = :odul_makale;
+select private.pay_article_of_week(private.week_tr() - 7);
+select private.pay_article_of_week(private.week_tr() - 7);
+select count(*) = 1 and max(amount) = 50 as haftanin_makalesi from public.ledger where reason = 'article_of_week' \gset hm_
+\if :hm_haftanin_makalesi
+\else
+  \echo 'HATA: haftanın makalesi bir kez ödenmedi'
+  select 1/0;
+\endif
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select (public.newspaper_awards()->'last'->>'title') = 'Ödül makalesi' as odul_gorunur;
+select count(*) filter (where (a->>'key') in ('article_1', 'article_week_1') and (a->>'ready')::boolean) = 2 as gazete_basarimlari
+  from jsonb_array_elements(public.achievements_overview()) a;
+reset role;
+update public.game_config set value = 3 where key = 'article_min_level';
+update public.game_config set value = 3600 where key = 'article_cooldown_sec';
 \echo 'TESTLER TAMAM'

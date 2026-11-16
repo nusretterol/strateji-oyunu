@@ -6,6 +6,7 @@ import { Screen } from '@/components/Screen';
 import { SelectField } from '@/components/SelectField';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { GameButton, Loading, Panel, PanelTitle } from '@/components/ui';
+import { DiplomacyTab } from '@/features/DiplomacyTab';
 import { devColor } from '@/game/devScore';
 import { formatGold } from '@/game/format';
 import { resourceColors } from '@/game/resourceColors';
@@ -84,8 +85,8 @@ type Politics = {
   costs: { war_gold: number; build_gold: number; build_ore: number; develop_gold: number };
 };
 
-type Tab = 'devlet' | 'secim' | 'parti';
-const tabLabels: Record<Tab, string> = { devlet: 'Devlet ve kanunlar', secim: 'Seçimler', parti: 'Partiler' };
+type Tab = 'devlet' | 'secim' | 'parti' | 'diplomasi';
+const tabLabels: Record<Tab, string> = { devlet: 'Devlet ve kanunlar', secim: 'Seçimler', parti: 'Partiler', diplomasi: 'Diplomasi' };
 const lawKinds: { key: LawKind; label: string }[] = [
   { key: 'war', label: 'Savaş ilanı' },
   { key: 'tax', label: 'Vergi' },
@@ -150,7 +151,7 @@ export default function Siyaset() {
         title={t('Siyaset')}
         subtitle={data?.state ? t('{s} · Başkan {p}', { s: trName(data.state.name), p: data.state.president ?? t('yok') }) : t('Devletsiz bölge')}>
         <View style={styles.tabs}>
-          {(['devlet', 'secim', 'parti'] as const).map((tb) => {
+          {(['devlet', 'secim', 'parti', 'diplomasi'] as const).map((tb) => {
             const badge = tb === 'devlet' ? openVotes : tb === 'secim' ? openElections : 0;
             return (
               <Pressable
@@ -179,6 +180,8 @@ export default function Siyaset() {
           <StateTab data={data} busy={busy} now={now} run={run} />
         ) : tab === 'secim' ? (
           <ElectionTab data={data} busy={busy} now={now} run={run} />
+        ) : tab === 'diplomasi' ? (
+          <DiplomacyTab busy={busy} now={now} run={run} />
         ) : (
           <PartyTab data={data} busy={busy} run={run} gold={player.gold} />
         )}

@@ -121,6 +121,12 @@ export function translateTitle(title: string): string {
   if (m) return `${m[1]} · ${t(m[2])} exploration (+1)`;
   m = title.match(/^(.+) · (.+)$/);
   if (m && indexWords[m[2]]) return `${m[1]} · ${indexWords[m[2]]}`;
+  m = title.match(/^(.+) ile (barış antlaşması|askeri ittifak) önerisi$/);
+  if (m) return `${m[2] === 'barış antlaşması' ? 'Peace treaty' : 'Military alliance'} proposal to ${trName(m[1])}`;
+  m = title.match(/^(.+) ile (barış antlaşmasını|askeri ittifakı) kabul$/);
+  if (m) return `Accept ${m[2] === 'barış antlaşmasını' ? 'peace treaty' : 'military alliance'} with ${trName(m[1])}`;
+  m = title.match(/^(.+) ile (barış antlaşmasının|askeri ittifakın) feshi$/);
+  if (m) return `End ${m[2] === 'barış antlaşmasının' ? 'peace treaty' : 'military alliance'} with ${trName(m[1])}`;
   m = title.match(/^(.+) oyuncusuna ([\d.]+) (.+) aktarımı$/);
   if (m) return `Transfer of ${m[2]} ${t(m[3] === 'para' ? 'Para' : m[3])} to ${m[1]}`;
   return title;

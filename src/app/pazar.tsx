@@ -1,6 +1,6 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
@@ -9,17 +9,22 @@ import { formatAmount, formatGold } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { resourceNames, resourceUnits, type Economy, type FactoryRow, type MyFactory, type ResourceKey } from '@/game/types';
 import { resourceColors } from '@/game/resourceColors';
+import { AuctionsTab } from '@/features/AuctionsTab';
 import { MarketTab } from '@/features/MarketTab';
+import { StateMarketTab } from '@/features/StateMarketTab';
+import { StoragePanel } from '@/features/StoragePanel';
 import { t, trName } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors, radius } from '@/theme';
 
-type Tab = 'fabrikalar' | 'benim' | 'depo' | 'pazar';
+type Tab = 'fabrikalar' | 'benim' | 'depo' | 'pazar' | 'devlet' | 'ihale';
 const tabs: { key: Tab; label: string }[] = [
   { key: 'fabrikalar', label: 'Bölge fabrikaları' },
   { key: 'benim', label: 'Fabrikalarım' },
   { key: 'depo', label: 'Depo' },
   { key: 'pazar', label: 'Pazar · döviz' },
+  { key: 'devlet', label: 'Devlet pazarı' },
+  { key: 'ihale', label: 'Açık artırma' },
 ];
 
 
@@ -31,7 +36,9 @@ function wageText(f: { resource: ResourceKey; per10_wage: number }) {
 
 export default function Ekonomi() {
   const { player, refresh } = useGame();
-  const [tab, setTab] = useState<Tab>('fabrikalar');
+  // Bildirimden gelince (ör. ihale) ilgili sekme açılır
+  const { tab: initialTab } = useLocalSearchParams<{ tab?: Tab }>();
+  const [tab, setTab] = useState<Tab>(initialTab && tabs.some((x) => x.key === initialTab) ? initialTab : 'fabrikalar');
   const [eco, setEco] = useState<Economy | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<ToastMsg | null>(null);
@@ -74,7 +81,7 @@ export default function Ekonomi() {
   return (
     <View style={{ flex: 1 }}>
       <Screen section="pazar" title={t('Ekonomi')} subtitle={eco ? `${eco.region.name} · ${t('fabrikalar ve kaynaklar')}` : t('Fabrikalar ve kaynaklar')}>
-        <View style={styles.tabs} accessibilityRole="tablist">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.tabs} accessibilityRole="tablist">
           {tabs.map((tb) => (
             <Pressable
               key={tb.key}
@@ -85,19 +92,23 @@ export default function Ekonomi() {
               <Text style={[styles.tabText, tab === tb.key && { color: colors.shop }]}>{t(tb.label)}</Text>
             </Pressable>
           ))}
-        </View>
+        </ScrollView>
 
         {tab === 'pazar' ? (
           <MarketTab notify={notify} />
+        ) : tab === 'devlet' ? (
+          <StateMarketTab busy={busy} act={act} />
+        ) : tab === 'ihale' ? (
+          <AuctionsTab busy={busy} act={act} level={player.level} money={Number(player.money)} />
+        ) : tab === 'depo' ? (
+          <StoragePanel busy={busy} act={act} gold={Number(player.gold)} />
         ) : !eco ? (
           <Loading failed={failed} onRetry={load} color={colors.shop} />
         ) : tab === 'fabrikalar' ? (
           <RegionTab eco={eco} busy={busy} onJoin={(f) => act('join_factory', { p_factory: f.id }, () => t('{f} fabrikasında işe girdin', { f: trName(f.name) }))} />
         ) : tab === 'benim' ? (
           <MyTab eco={eco} busy={busy} act={act} />
-        ) : (
-          <StorageTab eco={eco} />
-        )}
+        ) : null}
       </Screen>
       <Toast msg={toast} onDone={clearToast} />
     </View>
@@ -343,35 +354,6 @@ function OwnFactory({
         />
       )}
     </Panel>
-  );
-}
-
-function StorageTab({ eco }: { eco: Economy }) {
-  const value = (k: ResourceKey) => eco.resources.find((r) => r.key === k)?.unit_value ?? 0;
-  return (
-    <View style={styles.cols}>
-      <Panel style={{ flex: 1 }}>
-        <PanelTitle>{t('Depo')}</PanelTitle>
-        {eco.storage.length === 0 ? (
-          <Text style={styles.muted}>{t('Deponda kaynak yok. Fabrika kurduğunda üretimdeki payın ya da pazardan aldıkların buraya gelir.')}</Text>
-        ) : (
-          eco.storage.map((s) => (
-            <View key={s.resource} style={[styles.rowBetween, styles.storageRow]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <View style={[styles.resDot, { backgroundColor: resourceColors[s.resource] }]} />
-                <Text style={styles.bold}>{resourceNames[s.resource]}</Text>
-              </View>
-              <Text style={styles.bold}>
-                {formatAmount(s.amount)} {resourceUnits[s.resource]}
-              </Text>
-              <Text style={styles.muted}>
-                {value(s.resource) > 0 ? `≈ ${formatAmount(Math.floor(s.amount * value(s.resource)))} ${t('para')}` : t('Savaşta kullanılır')}
-              </Text>
-            </View>
-          ))
-        )}
-      </Panel>
-    </View>
   );
 }
 

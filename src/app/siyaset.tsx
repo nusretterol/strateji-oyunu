@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Screen } from '@/components/Screen';
 import { SelectField } from '@/components/SelectField';
@@ -45,7 +45,9 @@ type LawKind =
   | 'market_tax'
   | 'borders'
   | 'travel_fee'
-  | 'independence';
+  | 'independence'
+  | 'autonomy'
+  | 'autonomy_add';
 type GovForm = 'presidential' | 'parliamentary' | 'dictatorship';
 type MyRegion = {
   id: number;
@@ -126,6 +128,8 @@ const lawKinds: { key: LawKind; label: string }[] = [
   { key: 'parliament_size', label: 'Meclis büyüklüğü' },
   { key: 'early_election', label: 'Erken meclis seçimi' },
   { key: 'independence', label: 'Bir ile bağımsızlık ver' },
+  { key: 'autonomy', label: 'Özerklik ver / kaldır' },
+  { key: 'autonomy_add', label: 'Özerkliğe il ekle' },
 ];
 const govForms: { key: GovForm; label: string; desc: string }[] = [
   { key: 'presidential', label: 'Başkanlık sistemi', desc: 'Başkan seçimle gelir; meclis kanun yapar ve gensoruyla başkanı düşürebilir.' },
@@ -190,7 +194,7 @@ export default function Siyaset() {
         section="siyaset"
         title={t('Siyaset')}
         subtitle={data?.state ? t('{s} · Başkan {p}', { s: trName(data.state.name), p: data.state.president ?? t('yok') }) : t('Devletsiz bölge')}>
-        <View style={styles.tabs}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.tabs}>
           {(['devlet', 'hukumet', 'secim', 'parti', 'diplomasi'] as const).map((tb) => {
             const badge = tb === 'devlet' ? openVotes : tb === 'secim' ? openElections : 0;
             return (
@@ -207,7 +211,7 @@ export default function Siyaset() {
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
 
         {!data ? (
           <Loading failed={failed} onRetry={load} color={colors.gold} />
@@ -217,7 +221,7 @@ export default function Siyaset() {
             <Text style={styles.muted}>{t('Siyasete katılmak için bir devletin iline taşınıp orada ikamet etmelisin (Harita).')}</Text>
           </Panel>
         ) : tab === 'devlet' ? (
-          <StateTab data={data} powers={gov?.my_powers ?? []} busy={busy} now={now} run={run} />
+          <StateTab data={data} powers={gov?.my_powers ?? []} gov={gov} busy={busy} now={now} run={run} />
         ) : tab === 'hukumet' ? (
           <GovernmentTab gov={gov} busy={busy} run={run} money={Number(player.money)} gold={Number(player.gold)} />
         ) : tab === 'secim' ? (
@@ -235,7 +239,7 @@ export default function Siyaset() {
 
 type Run = (fn: string, args: Record<string, unknown>, ok: (d: unknown) => string) => Promise<boolean>;
 
-function StateTab({ data, powers, busy, now, run }: { data: Politics; powers: string[]; busy: boolean; now: number; run: Run }) {
+function StateTab({ data, powers, gov, busy, now, run }: { data: Politics; powers: string[]; gov: Government | null; busy: boolean; now: number; run: Run }) {
   const st = data.state!;
   const budget = Object.entries(st.budget).filter(([, v]) => Number(v) > 0);
   return (
@@ -296,7 +300,7 @@ function StateTab({ data, powers, busy, now, run }: { data: Politics; powers: st
       </View>
 
       <View style={{ flex: 1, gap: 10 }}>
-        {data.can_legislate || powers.some((p) => lawKinds.some((k) => k.key === p)) ? <ProposeLaw data={data} powers={data.can_legislate ? null : powers} busy={busy} run={run} /> : null}
+        {data.can_legislate || powers.some((p) => lawKinds.some((k) => k.key === p)) ? <ProposeLaw data={data} gov={gov} powers={data.can_legislate ? null : powers} busy={busy} run={run} /> : null}
         <Panel>
           <PanelTitle>{t('Kanunlar')}</PanelTitle>
           {!data.can_legislate ? (
@@ -364,7 +368,7 @@ function Chip({ label, active, color = colors.gold, onPress }: { label: string; 
 }
 
 // powers: milletvekili/lider değilse bakan ya da valinin önerebildiği türler (null = hepsi)
-function ProposeLaw({ data, powers, busy, run }: { data: Politics; powers: string[] | null; busy: boolean; run: Run }) {
+function ProposeLaw({ data, gov, powers, busy, run }: { data: Politics; gov: Government | null; powers: string[] | null; busy: boolean; run: Run }) {
   const kinds = powers ? lawKinds.filter((k) => powers.includes(k.key)) : lawKinds;
   const [kind, setKind] = useState<LawKind>(kinds[0]?.key ?? 'tax');
   const [region, setRegion] = useState<number | null>(null);
@@ -380,6 +384,10 @@ function ProposeLaw({ data, powers, busy, run }: { data: Politics; powers: strin
   const [open, setOpen] = useState(!(data.state?.borders_open ?? true));
   const [fee, setFee] = useState(data.state?.travel_fee ?? 0);
   const [seats, setSeats] = useState(data.state?.parliament_seats ?? 15);
+  const [autoOn, setAutoOn] = useState(true);
+  const [center, setCenter] = useState<number | null>(null);
+  const govRegions = gov?.regions ?? [];
+  const centers = govRegions.filter((r) => r.is_center);
 
   const regionList = kind === 'war' ? data.war_targets.map((w) => ({ id: w.id, name: `${w.name} · ${w.state ? trName(w.state) : t('devletsiz')}`, score: 0 })) : data.my_regions.map((r) => ({ id: r.id, name: r.name, score: r.dev_score }));
   const sel = data.my_regions.find((r) => r.id === region);
@@ -409,6 +417,10 @@ function ProposeLaw({ data, powers, busy, run }: { data: Politics; powers: strin
                     ? { name: newName.trim() }
                     : kind === 'capital' || kind === 'independence'
                       ? { region_id: region }
+                      : kind === 'autonomy'
+                        ? { region_id: region, on: autoOn }
+                        : kind === 'autonomy_add'
+                          ? { region_id: region, center_id: center }
                       : kind === 'parliament_size'
                         ? { seats }
                         : kind === 'market_tax'
@@ -576,6 +588,45 @@ function ProposeLaw({ data, powers, busy, run }: { data: Politics; powers: strin
         </>
       ) : null}
       {kind === 'early_election' ? <Text style={styles.small}>{t('Hemen yeni bir meclis seçimi açılır.')}</Text> : null}
+      {kind === 'autonomy' ? (
+        <>
+          <View style={styles.chips}>
+            <Chip label={t('Özerklik ver')} active={autoOn} onPress={() => setAutoOn(true)} />
+            <Chip label={t('Özerkliği kaldır')} active={!autoOn} color={colors.enemy} onPress={() => setAutoOn(false)} />
+          </View>
+          <SelectField
+            label={t('İl')}
+            value={region}
+            placeholder={t('İl seç')}
+            searchable
+            options={govRegions
+              .filter((r) => (autoOn ? !r.autonomy && r.id !== data.state?.capital_id : !!r.autonomy))
+              .map((r) => ({ key: r.id, label: r.name, sub: r.autonomy ? t('Özerklik: {a}', { a: r.autonomy }) : undefined }))}
+            onChange={setRegion}
+          />
+          <Text style={styles.small}>
+            {t('Özerk ilin bütçesi özerklik bütçesidir; valisi özerkliğin tüm illerinde bina ve araştırma kanunlarını oylamasız geçirir ve her il için maaş alır. Merkez kaldırılırsa özerklik dağılır.')}
+          </Text>
+        </>
+      ) : null}
+      {kind === 'autonomy_add' ? (
+        centers.length === 0 ? (
+          <Text style={styles.small}>{t('Önce bir ile özerklik verilmeli.')}</Text>
+        ) : (
+          <>
+            <SelectField label={t('Özerklik')} value={center} placeholder={t('Özerklik seç')} options={centers.map((r) => ({ key: r.id, label: r.name }))} onChange={setCenter} />
+            <SelectField
+              label={t('Eklenecek il')}
+              value={region}
+              placeholder={t('İl seç')}
+              searchable
+              options={govRegions.filter((r) => !r.autonomy && r.id !== data.state?.capital_id).map((r) => ({ key: r.id, label: r.name }))}
+              onChange={setRegion}
+            />
+            <Text style={styles.small}>{t('İl özerkliğe komşu ya da merkezine 500 km\'den yakın olmalı. Bir özerklik en fazla 5 ilden oluşur.')}</Text>
+          </>
+        )
+      ) : null}
 
       {kind === 'impeach' ? (
         <Text style={styles.muted}>
@@ -597,7 +648,8 @@ function ProposeLaw({ data, powers, busy, run }: { data: Politics; powers: strin
         onPress={submit}
         disabled={
           busy ||
-          ((kind === 'war' || kind === 'build' || kind === 'develop' || kind === 'capital' || kind === 'independence') && !region) ||
+          ((kind === 'war' || kind === 'build' || kind === 'develop' || kind === 'capital' || kind === 'independence' || kind === 'autonomy' || kind === 'autonomy_add') && !region) ||
+          (kind === 'autonomy_add' && !center) ||
           (kind === 'transfer' && nickname.trim().length < 3) ||
           (kind === 'rename' && newName.trim().length < 3)
         }

@@ -14,7 +14,7 @@ export type Government = {
   is_leader: boolean;
   leader: { nickname: string; salary: number } | null;
   offices_all: { office: 'economy' | 'foreign'; nickname: string | null; salary: number }[];
-  regions: { id: number; name: string; development: number; governor: string | null; salary: number }[];
+  regions: { id: number; name: string; development: number; governor: string | null; salary: number; autonomy: string | null; is_center: boolean }[];
   my_office: { office: Office; region: string | null; salary: number } | null;
   my_powers: string[];
   my_region_id: number | null;
@@ -181,7 +181,8 @@ function Governors({ gov, busy, run }: { gov: Government; busy: boolean; run: Ru
       {appointed.map((r) => (
         <View key={r.id} style={styles.rowBetween}>
           <Text style={styles.bold} numberOfLines={1}>
-            {r.name} · <Text style={{ color: colors.text }}>{r.governor}</Text>
+            {r.name}
+            {r.is_center ? ` (${t('özerklik')})` : ''} · <Text style={{ color: colors.text }}>{r.governor}</Text>
           </Text>
           <Text style={[styles.small, { color: colors.gold }]}>{t('{g} altın/gün', { g: formatGold(r.salary) })}</Text>
         </View>
@@ -194,7 +195,7 @@ function Governors({ gov, busy, run }: { gov: Government; busy: boolean; run: Ru
             value={region}
             placeholder={t('İl seç')}
             searchable
-            options={gov.regions.map((r) => ({
+            options={gov.regions.filter((r) => !r.autonomy || r.is_center).map((r) => ({
               key: r.id,
               label: r.name,
               sub: r.governor ? t('Vali: {n}', { n: r.governor }) : t('Kalkınma {d}', { d: r.development }),

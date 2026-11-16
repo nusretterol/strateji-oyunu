@@ -298,7 +298,7 @@ export default function Harita() {
                   {t('Komşular:')} {info.neighbors.join(', ')}
                 </Text>
 
-                <RegionDonate regionId={info.id} governor={info.governor} budget={info.budget} busy={busy} run={run} />
+                <RegionDonate regionId={info.id} governor={info.governor} autonomy={info.autonomy} budget={info.budget} busy={busy} run={run} />
 
                 {info.war_id ? (
                   <GameButton

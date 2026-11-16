@@ -1627,4 +1627,143 @@ select public.propose_law('borders', '{"open": false}') as bk2 \gset
 reset role;
 select (select status from public.laws where id = :bk1) = 'passed' and (select status from public.laws where id = :bk2) = 'passed' as bakan_yeni_yetkiler;
 update public.states set borders_open = true, market_tax_pct = 0, travel_fee = 0 where id = :tr_state;
+-- 38) Depo sınırı, enerji içeceği, devlet pazarı ve yaptırım, açık artırma, özerklik
+reset role;
+select id as yun_state from public.states where name = 'Yunanistan' \gset
+update public.states set leader_id = :'nusret_id' where id = :yun_state;
+-- Depo sınırı: pazardan alım sınırı aşamaz, fabrika çıktısı sınırda kesilir
+select private.storage_limit(:'okur2', 'uranium') as uran_sinir \gset
+do $$ begin
+  perform private.change_item((select id from public.players where nickname = 'Okur2'), 'uranium',
+    private.storage_limit((select id from public.players where nickname = 'Okur2'), 'uranium') + 1, 'market_buy');
+  raise exception 'HATA: depo sınırı aşıldı';
+exception when others then
+  if sqlerrm not like 'depo dolu%' then raise; end if;
+end $$;
+select private.change_item(:'okur2', 'uranium', :uran_sinir + 50, 'factory_output') = :uran_sinir as fabrika_ciktisi_kesildi;
+-- Enerji içeceği
+select private.change_balance(:'okur2', 'gold', 100, 'test');
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'okur2', false);
+select public.craft_energy_drinks(100) = 100 as icecek_uretildi;
+reset role;
+update public.players set energy = 20, energy_updated_at = now(), drink_used_at = null where id = :'okur2';
+set role authenticated;
+select (public.use_energy_drinks()->>'energy')::int = 100 as icecek_enerji;
+do $$ begin
+  perform public.use_energy_drinks();
+  raise exception 'HATA: içecek 10 dakika dolmadan kullanıldı';
+exception when others then
+  if sqlerrm <> 'enerji içeceği 10 dakikada bir kullanılır' then raise; end if;
+end $$;
+-- Devlet pazarı: Türkiye ekonomi bakanı petrol satar, Yunanistan lideri bütçesiyle alır
+reset role;
+select private.state_add(:tr_state, 'oil', 1000);
+select private.state_add(:yun_state, 'money', 100000);
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'okur1', false);
+select public.state_market_sell('oil', 500, 10) as dp_teklif \gset
+select set_config('request.jwt.claim.sub', :'nusret_id', false);
+select (public.state_market_buy(:dp_teklif, 200)->>'total')::int = 2000 as dp_alindi;
+reset role;
+select (select amount from public.state_budget where state_id = :yun_state and item = 'oil') = 200 as dp_butceye_geldi;
+-- Yaptırım: Türkiye Yunanistan'a satışı yasaklar (devlet pazarı ve oyuncu pazarı)
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.set_sanction(:yun_state, true);
+select set_config('request.jwt.claim.sub', :'nusret_id', false);
+do $$ begin
+  perform public.state_market_buy((select (x->>'id')::bigint from jsonb_array_elements(public.state_market_overview()->'offers') x limit 1), 10);
+  raise exception 'HATA: yaptırıma rağmen alındı';
+exception when others then
+  if sqlerrm <> 'bu devlet bize yaptırım uyguluyor' then raise; end if;
+end $$;
+select set_config('request.jwt.claim.sub', :'okur2', false);
+select public.place_offer('sell', 'oil', 5, 10) as yp_teklif \gset
+select set_config('request.jwt.claim.sub', :'nusret_id', false);
+reset role;
+select private.change_balance(:'nusret_id', 'money', 1000, 'test');
+set role authenticated;
+do $$ begin
+  perform public.take_offer((select (x->>'id')::bigint from jsonb_array_elements(public.market_book('oil')->'sells') x order by (x->>'id')::bigint desc limit 1), 5);
+  raise exception 'HATA: yaptırıma rağmen oyuncu pazarında satıldı';
+exception when others then
+  if sqlerrm not like 'yaptırım:%' then raise; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.set_sanction(:yun_state, false);
+reset role;
+update public.state_market_offers set expires_at = now() - interval '1 minute';
+select private.expire_state_market() = 1 as dp_suresi_doldu;
+select (select amount from public.state_budget where state_id = :tr_state and item = 'oil') >= 800 as dp_butceye_dondu;
+-- Açık artırma: altın ihalesi, teklif geçme ve iade, sonuç
+update public.players set level = 10 where id in (:'okur1', :'okur2');
+select private.change_balance(:'okur1', 'money', 200000, 'test');
+select private.change_balance(:'okur2', 'money', 200000, 'test');
+delete from public.auctions;
+select private.run_auctions();
+select id as ihale from public.auctions where kind = 'gold' and settled_at is null \gset
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'okur1', false);
+select public.place_bid(:ihale, 50000) is not null as teklif1;
+select set_config('request.jwt.claim.sub', :'okur2', false);
+do $$ begin
+  perform public.place_bid((select (x->>'id')::bigint from jsonb_array_elements(public.auctions_overview()->'open') x where x->>'kind' = 'gold'), 50001);
+  raise exception 'HATA: yüzde 5 artırmadan küçük teklif kabul edildi';
+exception when others then
+  if sqlerrm not like 'en az % para teklif etmelisin' then raise; end if;
+end $$;
+select public.place_bid(:ihale, 52500) is not null as teklif2;
+reset role;
+select count(*) = 1 as teklif_iade from public.ledger where player_id = :'okur1' and reason = 'auction_refund' and amount = 50000;
+select gold as okur2_altin from public.players where id = :'okur2' \gset
+update public.auctions set ends_at = now() - interval '1 second' where id = :ihale;
+select private.run_auctions() >= 1 as ihale_sonuclandi;
+select (select gold from public.players where id = :'okur2') - :okur2_altin = 10 as ihale_altini;
+-- Fabrika ihalesi
+insert into public.factories (owner_id, region_id, resource, name, level, wage_pct)
+  values (:'okur2', (select id from public.regions where name = 'İstanbul'), 'oil', 'Test Rafinerisi', 6, 50) returning id as fab \gset
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'okur2', false);
+select public.create_factory_auction(:fab, 10000) as fab_ihale \gset
+select set_config('request.jwt.claim.sub', :'okur1', false);
+select public.place_bid(:fab_ihale, 12000) is not null as fab_teklif;
+reset role;
+update public.auctions set ends_at = now() - interval '1 second' where id = :fab_ihale;
+select private.run_auctions() >= 1 as fab_ihale_bitti;
+select owner_id = :'okur1' as fabrika_el_degistirdi from public.factories where id = :fab;
+select count(*) = 1 as satici_odendi from public.ledger where player_id = :'okur2' and reason = 'auction_sale' and amount = 12000;
+-- Özerklik: Kocaeli özerk olur, Sakarya katılır; merkezin valisi her ikisinde yetkili, bütçe merkezden
+select id as kocaeli from public.regions where name = 'Kocaeli' \gset
+select id as sakarya from public.regions where name = 'Sakarya' \gset
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select pg_temp.pass('autonomy', jsonb_build_object('region_id', :kocaeli, 'on', true)) = 'passed' as ozerklik_kanunu;
+select pg_temp.pass('autonomy_add', jsonb_build_object('region_id', :sakarya, 'center_id', :kocaeli)) = 'passed' as ozerklige_katilim;
+select (select autonomy_id from public.regions where id = :sakarya) = :kocaeli as sakarya_ozerk;
+set role authenticated;
+do $$ begin
+  perform public.appoint_governor((select (x->>'id')::bigint from jsonb_array_elements(public.government_overview()->'regions') x where x->>'name' = 'Sakarya'), 'Okur4');
+  raise exception 'HATA: özerklik üyesi ile ayrı vali atandı';
+exception when others then
+  if sqlerrm <> 'bu il bir özerkliğin parçası; vali özerkliğin merkezine atanır' then raise; end if;
+end $$;
+select public.appoint_governor(:kocaeli, 'Okur4');
+reset role;
+select id as okur4 from public.players where nickname = 'Okur4' \gset
+delete from public.parliament_seats where player_id = :'okur4';
+update public.players set muted_until = null, banned_until = null where id = :'okur4';
+update public.state_budget set amount = 0 where state_id = :tr_state and item in ('gold', 'ore');
+insert into public.region_budget (region_id, item, amount) values (:kocaeli, 'gold', 5000), (:kocaeli, 'ore', 50000)
+  on conflict (region_id, item) do update set amount = excluded.amount;
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'okur4', false);
+select public.propose_law('build', jsonb_build_object('region_id', :sakarya, 'index', 'health')) as oz_bina \gset
+reset role;
+select status = 'passed' as ozerklik_valisi_uye_ilde, note from public.laws where id = :oz_bina;
+select (select amount from public.region_budget where region_id = :kocaeli and item = 'ore') < 50000 as ozerklik_butcesi_harcandi;
+select private.office_salary_preview(:tr_state, 'governor', :kocaeli) > private.office_salary_preview(:tr_state, 'governor', :sakarya) as ozerklik_valisi_maasi;
+-- Merkez kaldırılınca özerklik dağılır
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select pg_temp.pass('autonomy', jsonb_build_object('region_id', :kocaeli, 'on', false)) = 'passed' as ozerklik_kaldirildi;
+select not exists (select 1 from public.regions where autonomy_id is not null) as ozerklik_dagildi;
 \echo 'TESTLER TAMAM'

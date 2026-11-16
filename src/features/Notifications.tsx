@@ -101,6 +101,18 @@ export function notificationText(n: Item): { text: string; icon: keyof typeof Io
       return { text: t('{p} kasasından ödeme aldın · {m} para · {g} altın', { p: String(p.party ?? ''), m: formatGold(p.money), g: formatGold(p.gold) }), icon: 'wallet', color: colors.money };
     case 'army_rank':
       return { text: t('{a} ordusunda yeni rütben: {r}', { a: String(p.army ?? ''), r: t(['', 'Er', 'Çavuş', 'Teğmen', 'Yüzbaşı', 'Albay'][Number(p.rank)] ?? '') }), icon: 'star', color: colors.xp };
+    case 'auction_outbid':
+      return { text: t('Açık artırmada teklifin geçildi; paran iade edildi. Yeni teklif: {b}', { b: formatGold(p.bid) }), icon: 'hammer', color: colors.enemy };
+    case 'auction_won':
+      return {
+        text: t('Açık artırmayı kazandın: {l}', {
+          l: p.kind === 'gold' ? t('{g} altın', { g: formatGold(p.lot) }) : p.kind === 'premium' ? t('{d} gün premium', { d: p.lot }) : String(p.factory ?? ''),
+        }),
+        icon: 'trophy',
+        color: colors.gold,
+      };
+    case 'auction_sold':
+      return { text: t('{f} ihalede satıldı · +{b} para', { f: String(p.factory ?? ''), b: formatGold(p.bid) }), icon: 'cash', color: colors.money };
     case 'office_appointed':
       return {
         text: t('{s} hükümetinde yeni görevin: {o}', { s: trName(String(p.state ?? '')), o: officeName(p.office as Office) + (p.region ? ` · ${String(p.region)}` : '') }),

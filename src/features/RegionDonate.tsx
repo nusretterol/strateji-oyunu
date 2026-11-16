@@ -15,12 +15,14 @@ const itemName = (k: string) => (k === 'money' ? t('Para') : (resourceNames as R
 export function RegionDonate({
   regionId,
   governor,
+  autonomy,
   budget,
   busy,
   run,
 }: {
   regionId: number;
   governor: string | null | undefined;
+  autonomy?: string | null;
   budget: Record<string, number> | undefined;
   busy: boolean;
   run: Run;
@@ -33,7 +35,8 @@ export function RegionDonate({
   return (
     <View style={styles.box}>
       <Text style={styles.small}>
-        {t('Vali: {n}', { n: governor ?? t('yok') })} · {t('İl bütçesi')}:{' '}
+        {autonomy ? `${t('Özerklik: {a}', { a: autonomy })} · ` : ''}
+        {t('Vali: {n}', { n: governor ?? t('yok') })} · {autonomy ? t('Özerklik bütçesi') : t('İl bütçesi')}:{' '}
         {entries.length ? entries.map(([k, v]) => `${k === 'money' ? formatAmount(Number(v)) : formatGold(Number(v))} ${itemName(k)}`).join(' · ') : t('boş')}
       </Text>
       {open ? (

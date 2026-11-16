@@ -134,6 +134,14 @@ export function translateTitle(title: string): string {
   if (m) return `Accept ${m[2] === 'barış antlaşmasını' ? 'peace treaty' : 'military alliance'} with ${trName(m[1])}`;
   m = title.match(/^(.+) ile (barış antlaşmasının|askeri ittifakın) feshi$/);
   if (m) return `End ${m[2] === 'barış antlaşmasının' ? 'peace treaty' : 'military alliance'} with ${trName(m[1])}`;
+  m = title.match(/^(.+) iline özerklik$/);
+  if (m) return `Autonomy for ${m[1]}`;
+  m = title.match(/^(.+) özerkliği kaldırılsın$/);
+  if (m) return `Abolish the ${m[1]} autonomy`;
+  m = title.match(/^(.+) özerklikten çıkarılsın$/);
+  if (m) return `Remove ${m[1]} from its autonomy`;
+  m = title.match(/^(.+) (.+) özerkliğine katılsın$/);
+  if (m) return `${m[1]} joins the ${m[2]} autonomy`;
   m = title.match(/^Devletin yeni adı: (.+)$/);
   if (m) return `New state name: ${m[1]}`;
   m = title.match(/^Başkent (.+) iline taşınsın$/);

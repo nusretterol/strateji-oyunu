@@ -28,7 +28,11 @@ COUNTRIES = {
     'IRN': ('İran', '#9BD34D', 'Tahran', 2, 2),
     'IRQ': ('Irak', '#D9A066', 'Bağdat', 2, 3),
     'SYR': ('Suriye', '#C792EA', 'Şam', 1, 1),
+    'CYN': ('KKTC', '#FF5A6E', 'Kuzey Kıbrıs', 3, 0),
+    'CYP': ('Güney Kıbrıs', '#A9B8CC', 'Güney Lefkoşa', 3, 0),
 }
+# İngiliz üsleri bulundukları Güney Kıbrıs bölgesine katılır
+ALIAS_A3 = {'ESB': 'CYP', 'WSB': 'CYP'}
 
 # Natural Earth adı → oyundaki Türkçe ad (birleştirmeler dahil)
 NAMES = {
@@ -37,6 +41,8 @@ NAMES = {
     'UNDOF': 'Kuneytire',
     'Hasaka (Al Haksa)': 'Haseke', 'Idlib': 'İdlib', 'Rif Dimashq': 'Şam Kırsalı', "Dar`a": 'Dera',
     'Ninawa': 'Musul', "At-Ta'mim": 'Kerkük', 'Dhi-Qar': 'Zi Kar',
+    'Northern Cyprus': 'Kuzey Kıbrıs', 'Larnaca': 'Larnaka', 'Dhekelia': 'Larnaka', 'Famagusta': 'Ayia Napa',
+    'Nicosia': 'Güney Lefkoşa', 'Limassol': 'Limasol', 'Akrotiri': 'Limasol', 'Paphos': 'Baf',
     'Ajaria': 'Acara', 'Anatoliki Makedonia kai Thraki': 'Doğu Makedonya', 'Chahar Mahall and Bakhtiari': 'Çaharmahal',
     'Kohgiluyeh and Buyer Ahmad': 'Kohgiluye', 'Sistan and Baluchestan': 'Belucistan',
     'Racha-Lechkhumi-Kvemo Svaneti': 'Raca-Leçhumi', 'Samegrelo-Zemo Svaneti': 'Samegrelo', 'Shirak': 'Şirak', 'Armavir': 'Armavir', 'Ararat': 'Ararat', 'Syunik': 'Syunik',
@@ -52,7 +58,7 @@ SUFFIXES = [' Eyaleti', ' İdari Bölgesi', ' Bölgesi', ' kazası', ' İli', ' 
 # Natural Earth'teki Türkiye il adları → oyundaki ad (yalnız sınır komşuluğu hesabı için)
 TR_FIX = {'K. Maras': 'Kahramanmaraş', 'Kinkkale': 'Kırıkkale', 'Zinguldak': 'Zonguldak', 'Afyonkarahisar': 'Afyonkarahisar'}
 # Deniz yolları (kara sınırı yok ama yakın)
-SEA = [('Kuzey Ege', 'İzmir'), ('Kuzey Ege', 'Çanakkale'), ('Güney Ege', 'Muğla'), ('Girit', 'Güney Ege'),
+SEA = [('Kuzey Kıbrıs', 'Mersin'), ('Kuzey Kıbrıs', 'Hatay'), ('Baf', 'Antalya'), ('Kuzey Ege', 'İzmir'), ('Kuzey Ege', 'Çanakkale'), ('Güney Ege', 'Muğla'), ('Girit', 'Güney Ege'),
        ('Girit', 'Attika'), ('İstanbul', 'Yalova'), ('Çanakkale', 'Tekirdağ')]
 
 
@@ -91,7 +97,8 @@ ne_items = []  # komşuluk hesabı için: (ad, ülke, polygonlar)
 tr_by_fold = {fold(n): n for n in tr_names}
 for f in ne:
     p = f['properties']
-    a3 = p.get('adm0_a3')
+    a3 = ALIAS_A3.get(p.get('adm0_a3'), p.get('adm0_a3'))
+    p = dict(p, adm0_a3=a3)
     if a3 == 'TUR':
         n = TR_FIX.get(p['name']) or tr_by_fold.get(fold(p['name']))
         assert n, p['name']
@@ -227,13 +234,19 @@ def q(s):
     return "'" + s.replace("'", "''") + "'"
 
 
-states = ',\n'.join(f"  ({q(v[0])}, {q(v[1])})" for v in COUNTRIES.values())
+import os
+ONLY = set(filter(None, os.environ.get('ONLY', '').split(',')))
+sql_foreign = [r for r in foreign if not ONLY or r['a3'] in ONLY]
+sql_names = {r['name'] for r in sql_foreign}
+sql_neighbors = [p for p in neighbors if not ONLY or p[0] in sql_names or p[1] in sql_names]
+sql_countries = {k: v for k, v in COUNTRIES.items() if not ONLY or k in ONLY}
+states = ',\n'.join(f"  ({q(v[0])}, {q(v[1])})" for v in sql_countries.values())
 vals = ',\n'.join(
     f"  ({q(r['name'])}, {q(COUNTRIES[r['a3']][0])}, {r['lat']}, {r['lon']}, {4 if r['name'] == COUNTRIES[r['a3']][2] else COUNTRIES[r['a3']][3]}, {COUNTRIES[r['a3']][4]})"
-    for r in foreign)
-kom = ',\n'.join(f'  ({q(a)}, {q(b)})' for a, b in neighbors)
-caps = ',\n'.join(f"  ({q(v[0])}, {q(v[2])})" for v in COUNTRIES.values())
-with open(f'{OUT}/supabase/data/regions_world.sql', 'w', encoding='utf-8') as fh:
+    for r in sql_foreign)
+kom = ',\n'.join(f'  ({q(a)}, {q(b)})' for a, b in sql_neighbors)
+caps = ',\n'.join(f"  ({q(v[0])}, {q(v[2])})" for v in sql_countries.values())
+with open(os.environ.get('SQL_OUT') or f'{OUT}/supabase/data/regions_world.sql', 'w', encoding='utf-8') as fh:
     fh.write(f"""-- scripts/build_world.py ile üretildi. regions_tr.sql'den sonra çalıştırılır; tekrar çalıştırmak güvenli.
 -- Komşu ülkeler: başkanı olmayan devletler, bölgeleri, Türkiye ile sınır komşulukları, kaynaklar ve devlet fabrikaları.
 
@@ -280,7 +293,7 @@ insert into public.region_resources (region_id, resource, idx, reserve, reserve_
 select g.id, x.resource, x.idx, x.idx * x.base, x.idx * x.base
 from public.regions g
 join (values
-{','.join(chr(10) + f"  ({q(r['name'])}, {COUNTRIES[r['a3']][4]})" for r in foreign)}
+{','.join(chr(10) + f"  ({q(r['name'])}, {COUNTRIES[r['a3']][4]})" for r in sql_foreign)}
 ) as o(name, oil) on o.name = g.name
 cross join lateral (
   select 'gold' as resource, 1 + abs(hashtext(g.name || ':gold')) % 6 as idx, 400 as base

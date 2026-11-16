@@ -11,7 +11,9 @@ from (values
   ('Azerbaycan', '#3FD0C9'),
   ('İran', '#9BD34D'),
   ('Irak', '#D9A066'),
-  ('Suriye', '#C792EA')
+  ('Suriye', '#C792EA'),
+  ('KKTC', '#FF5A6E'),
+  ('Güney Kıbrıs', '#A9B8CC')
 ) as v(name, color)
 on conflict (name) do nothing;
 
@@ -24,6 +26,7 @@ select v.name, v.country, s.id,
        least(11, greatest(1, t.tier * 2 - 1 + abs(hashtext(v.name || ':d')) % 2)),
        false, v.lat, v.lon
 from (values
+  ('Larnaka', 'Güney Kıbrıs', 34.9264, 33.4258, 3, 0),
   ('Kuneytire', 'Suriye', 33.123, 35.9155, 1, 1),
   ('Humus', 'Suriye', 34.6891, 37.1872, 1, 1),
   ('Tartus', 'Suriye', 34.9358, 36.1088, 1, 1),
@@ -107,6 +110,10 @@ from (values
   ('Necef', 'Irak', 31.5287, 43.9419, 2, 3),
   ('Musul', 'Irak', 36.3022, 43.2858, 2, 3),
   ('Deyrizor', 'Suriye', 35.2133, 40.418, 1, 1),
+  ('Kuzey Kıbrıs', 'KKTC', 35.1956, 33.5839, 4, 0),
+  ('Ayia Napa', 'Güney Kıbrıs', 35.0209, 33.9226, 3, 0),
+  ('Güney Lefkoşa', 'Güney Kıbrıs', 35.0055, 33.0202, 4, 0),
+  ('Limasol', 'Güney Kıbrıs', 34.7992, 32.8953, 3, 0),
   ('Guria', 'Gürcistan', 41.932, 42.2147, 2, 0),
   ('Selahaddin', 'Irak', 34.7809, 43.8884, 2, 3),
   ('Kerkük', 'Irak', 35.4022, 44.1246, 2, 3),
@@ -122,6 +129,7 @@ from (values
   ('Mazenderan', 'İran', 36.4569, 52.5132, 2, 2),
   ('Girit', 'Yunanistan', 35.2878, 24.8158, 3, 0),
   ('Güney Ege', 'Yunanistan', 36.19, 27.9609, 3, 0),
+  ('Baf', 'Güney Kıbrıs', 34.9187, 32.6014, 3, 0),
   ('Kuzey Ege', 'Yunanistan', 39.1522, 26.2485, 3, 0),
   ('İyonya Adaları', 'Yunanistan', 38.2421, 20.5413, 3, 0),
   ('Simnan', 'İran', 35.8589, 54.4106, 2, 2),
@@ -175,7 +183,9 @@ from (values
   ('Azerbaycan', 'Abşeron'),
   ('İran', 'Tahran'),
   ('Irak', 'Bağdat'),
-  ('Suriye', 'Şam')
+  ('Suriye', 'Şam'),
+  ('KKTC', 'Kuzey Kıbrıs'),
+  ('Güney Kıbrıs', 'Güney Lefkoşa')
 ) as c(state, region)
 join public.regions g on g.name = c.region
 where s.name = c.state and s.capital_region_id is null;
@@ -200,6 +210,7 @@ from (values
   ('Anbar', 'Musul'),
   ('Anbar', 'Necef'),
   ('Anbar', 'Selahaddin'),
+  ('Antalya', 'Baf'),
   ('Aragatsotn', 'Armavir'),
   ('Aragatsotn', 'Erivan'),
   ('Aragatsotn', 'Kars'),
@@ -226,6 +237,8 @@ from (values
   ('Attika', 'Girit'),
   ('Attika', 'Mora'),
   ('Attika', 'Orta Yunanistan'),
+  ('Ayia Napa', 'Kuzey Kıbrıs'),
+  ('Ayia Napa', 'Larnaka'),
   ('Ağrı', 'Batı Azerbaycan'),
   ('Babil', 'Bağdat'),
   ('Babil', 'Diyala'),
@@ -233,6 +246,8 @@ from (values
   ('Babil', 'Kerbela'),
   ('Babil', 'Necef'),
   ('Babil', 'Vasit'),
+  ('Baf', 'Güney Lefkoşa'),
+  ('Baf', 'Limasol'),
   ('Basra', 'Huzistan'),
   ('Basra', 'Maysan'),
   ('Basra', 'Mutanna'),
@@ -370,6 +385,9 @@ from (values
   ('Güney Horasan', 'Kirman'),
   ('Güney Horasan', 'Razavi Horasan'),
   ('Güney Horasan', 'Yezd'),
+  ('Güney Lefkoşa', 'Kuzey Kıbrıs'),
+  ('Güney Lefkoşa', 'Larnaka'),
+  ('Güney Lefkoşa', 'Limasol'),
   ('Halep', 'Hama'),
   ('Halep', 'Hatay'),
   ('Halep', 'Kilis'),
@@ -394,6 +412,7 @@ from (values
   ('Haseke', 'Şırnak'),
   ('Hasköy', 'Kırcaali'),
   ('Hasköy', 'Yambol'),
+  ('Hatay', 'Kuzey Kıbrıs'),
   ('Hatay', 'Lazkiye'),
   ('Hatay', 'İdlib'),
   ('Humus', 'Rakka'),
@@ -444,6 +463,8 @@ from (values
   ('Kuzey Ege', 'İzmir'),
   ('Kuzey Horasan', 'Razavi Horasan'),
   ('Kuzey Horasan', 'Simnan'),
+  ('Kuzey Kıbrıs', 'Larnaka'),
+  ('Kuzey Kıbrıs', 'Mersin'),
   ('Kvemo Kartli', 'Lori'),
   ('Kvemo Kartli', 'Mtsheta-Mtianeti'),
   ('Kvemo Kartli', 'Samtshe-Cavaheti'),
@@ -457,6 +478,7 @@ from (values
   ('Kürdistan', 'Zencan'),
   ('Kırcaali', 'Smolyan'),
   ('Kırklareli', 'Yambol'),
+  ('Larnaka', 'Limasol'),
   ('Lazkiye', 'Tartus'),
   ('Lazkiye', 'İdlib'),
   ('Lofça', 'Plevne'),
@@ -544,6 +566,7 @@ select g.id, x.resource, x.idx, x.idx * x.base, x.idx * x.base
 from public.regions g
 join (values
 
+  ('Larnaka', 0),
   ('Kuneytire', 1),
   ('Humus', 1),
   ('Tartus', 1),
@@ -627,6 +650,10 @@ join (values
   ('Necef', 3),
   ('Musul', 3),
   ('Deyrizor', 1),
+  ('Kuzey Kıbrıs', 0),
+  ('Ayia Napa', 0),
+  ('Güney Lefkoşa', 0),
+  ('Limasol', 0),
   ('Guria', 0),
   ('Selahaddin', 3),
   ('Kerkük', 3),
@@ -642,6 +669,7 @@ join (values
   ('Mazenderan', 2),
   ('Girit', 0),
   ('Güney Ege', 0),
+  ('Baf', 0),
   ('Kuzey Ege', 0),
   ('İyonya Adaları', 0),
   ('Simnan', 2),

@@ -57,7 +57,7 @@ $P -c "insert into public.daily_rewards (player_id) values ('$U3') on conflict (
 sleep 0.4
 $P -c "set role authenticated; select set_config('request.jwt.claim.sub', '$U3', false); select public.claim_daily_reward();" >/dev/null 2>&1 && fail "günlük ödül iki kez alındı" || true
 wait
-N=$($P -c "select count(*) from public.ledger where player_id = '$U3' and reason = 'daily_reward'")
+N=$($P -c "select count(*) from public.ledger where player_id = '$U3' and reason = 'daily_reward' and currency = 'gold'")
 [ "$N" = "1" ] || fail "günlük ödül $N kez"
 echo "ok: günlük ödül bir kez"
 

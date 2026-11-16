@@ -83,6 +83,23 @@ export function notificationText(n: Item): { text: string; icon: keyof typeof Io
       return { text: t('{n} davetini kabul etti! {l}. seviyeye gelince ikiniz de altın kazanacaksınız.', { n: String(p.nickname ?? ''), l: p.level }), icon: 'person-add', color: colors.gold };
     case 'invite_reward':
       return { text: t('Davet ödülü: {n} ile birlikte · +{g} altın', { n: String(p.nickname ?? ''), g: formatGold(p.gold) }), icon: 'gift', color: colors.gold };
+    case 'impeached':
+      return { text: t('Meclis gensoruyla seni {s} başkanlığından düşürdü.', { s: trName(String(p.state ?? '')) }), icon: 'remove-circle', color: colors.enemy };
+    case 'impeachment_passed':
+      return { text: t('Gensoru kabul edildi: {l} görevden alındı. Yeni başkanlık seçimi başladı.', { l: String(p.leader ?? '') }), icon: 'hammer', color: colors.gold };
+    case 'gov_form_changed':
+      return {
+        text: t('{s} yeni yönetim biçimi: {f}', {
+          s: trName(String(p.state ?? '')),
+          f: p.form === 'parliamentary' ? t('Parlamenter sistem') : p.form === 'dictatorship' ? t('Diktatörlük') : t('Başkanlık sistemi'),
+        }),
+        icon: 'business',
+        color: colors.gold,
+      };
+    case 'party_payout':
+      return { text: t('{p} kasasından ödeme aldın · {m} para · {g} altın', { p: String(p.party ?? ''), m: formatGold(p.money), g: formatGold(p.gold) }), icon: 'wallet', color: colors.money };
+    case 'army_rank':
+      return { text: t('{a} ordusunda yeni rütben: {r}', { a: String(p.army ?? ''), r: t(['', 'Er', 'Çavuş', 'Teğmen', 'Yüzbaşı', 'Albay'][Number(p.rank)] ?? '') }), icon: 'star', color: colors.xp };
     case 'article_new':
       return { text: t('{p} yeni makale yayımladı: {t}', { p: String(p.paper ?? ''), t: String(p.title ?? '') }), icon: 'newspaper', color: colors.money };
     case 'article_comment':

@@ -17,6 +17,15 @@ import { t, trName } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
+const diploColors = { mine: colors.friend, ally: colors.gold, peace: colors.money, war: colors.enemy, other: colors.panelAlt } as const;
+const diploLegend = [
+  { key: 'mine', label: 'Devletim' },
+  { key: 'ally', label: 'Müttefik' },
+  { key: 'peace', label: 'Barış' },
+  { key: 'war', label: 'Savaşta' },
+  { key: 'other', label: 'Diğer' },
+] as const;
+
 export default function Harita() {
   const { player, region, config, refresh } = useGame();
   const now = useNow();
@@ -25,7 +34,10 @@ export default function Harita() {
   const [regionState, setRegionState] = useState<Record<string, number | null>>({});
   const [states, setStates] = useState<{ id: number; name: string; color: string }[]>([]);
   const [warRegions, setWarRegions] = useState<string[]>([]);
-  const [mode, setMode] = useState<'dev' | 'state'>('dev');
+  const [mode, setMode] = useState<'dev' | 'state' | 'diplo'>('dev');
+  const [relations, setRelations] = useState<Record<number, 'ally' | 'peace' | 'war'>>({});
+  const [myState, setMyState] = useState<number | null>(null);
+  const homeRegionId = player?.home_region_id ?? null;
   const [selected, setSelected] = useState<string | null>(null);
   const [info, setInfo] = useState<RegionInfo | null>(null);
   const [busy, setBusy] = useState(false);
@@ -35,10 +47,11 @@ export default function Harita() {
 
   // İller, devletler ve savaş olan iller (sahiplik savaşla değişir, o yüzden tazelenebilir)
   const loadWorld = useCallback(async () => {
-    const [{ data: regs }, { data: sts }, { data: wars }] = await Promise.all([
+    const [{ data: regs }, { data: sts }, { data: wars }, { data: treaties }] = await Promise.all([
       supabase.from('regions').select('id,name,dev_score,state_id'),
       supabase.from('states').select('id,name,color'),
-      supabase.from('wars').select('region_id').is('finished_at', null).not('region_id', 'is', null),
+      supabase.from('wars').select('region_id,kind,attacker_state_id,defender_state_id').is('finished_at', null).not('region_id', 'is', null),
+      supabase.from('treaties').select('kind,state_a,state_b').eq('status', 'active').gt('ends_at', new Date().toISOString()),
     ]);
     const rows = (regs ?? []) as { id: number; name: string; dev_score: number; state_id: number | null }[];
     setIds(Object.fromEntries(rows.map((r) => [r.name, r.id])));
@@ -47,7 +60,23 @@ export default function Harita() {
     setStates((sts ?? []) as { id: number; name: string; color: string }[]);
     const warIds = new Set(((wars ?? []) as { region_id: number }[]).map((w) => w.region_id));
     setWarRegions(rows.filter((r) => warIds.has(r.id)).map((r) => r.name));
-  }, []);
+    // Diplomasi modu: vatandaşı olunan devletin ilişkileri (savaş > ittifak > barış)
+    const mine = rows.find((r) => r.id === homeRegionId)?.state_id ?? null;
+    const rel: Record<number, 'ally' | 'peace' | 'war'> = {};
+    if (mine) {
+      for (const tr of (treaties ?? []) as { kind: 'peace' | 'alliance'; state_a: number; state_b: number }[]) {
+        const other = tr.state_a === mine ? tr.state_b : tr.state_b === mine ? tr.state_a : null;
+        if (other && rel[other] !== 'ally') rel[other] = tr.kind === 'alliance' ? 'ally' : 'peace';
+      }
+      for (const w of (wars ?? []) as { kind: string; attacker_state_id: number | null; defender_state_id: number | null }[]) {
+        if (w.kind !== 'attack') continue;
+        const other = w.attacker_state_id === mine ? w.defender_state_id : w.defender_state_id === mine ? w.attacker_state_id : null;
+        if (other) rel[other] = 'war';
+      }
+    }
+    setMyState(mine);
+    setRelations(rel);
+  }, [homeRegionId]);
 
   useEffect(() => {
     loadWorld();
@@ -55,9 +84,17 @@ export default function Harita() {
 
   const fills = useMemo(() => {
     if (mode === 'dev') return Object.fromEntries(Object.entries(scores).map(([n, sc]) => [n, devColor(sc)]));
+    if (mode === 'diplo') {
+      return Object.fromEntries(
+        Object.entries(regionState).map(([n, sid]) => [
+          n,
+          !sid ? colors.faint : sid === myState ? diploColors.mine : relations[sid] ? diploColors[relations[sid]] : diploColors.other,
+        ]),
+      );
+    }
     const byId = Object.fromEntries(states.map((st) => [st.id, st.color]));
     return Object.fromEntries(Object.entries(regionState).map(([n, sid]) => [n, sid ? byId[sid] ?? colors.panelAlt : colors.faint]));
-  }, [mode, scores, regionState, states]);
+  }, [mode, scores, regionState, states, myState, relations]);
 
   const names = useMemo(() => Object.fromEntries(Object.entries(ids).map(([n, id]) => [id, n])), [ids]);
   const destination = player?.travel_to ? names[player.travel_to] ?? null : null;
@@ -146,14 +183,14 @@ export default function Harita() {
         <View style={styles.cols}>
           <View style={{ flex: 1, gap: 4 }}>
             <View style={styles.legend}>
-              {(['dev', 'state'] as const).map((m) => (
+              {(['dev', 'state', 'diplo'] as const).map((m) => (
                 <Pressable
                   key={m}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: mode === m }}
                   onPress={() => setMode(m)}
                   style={[styles.mode, mode === m && styles.modeActive]}>
-                  <Text style={[styles.modeText, mode === m && { color: colors.money }]}>{m === 'dev' ? t('Gelişmişlik') : t('Devletler')}</Text>
+                  <Text style={[styles.modeText, mode === m && { color: colors.money }]}>{m === 'dev' ? t('Gelişmişlik') : m === 'state' ? t('Devletler') : t('Diplomasi')}</Text>
                 </Pressable>
               ))}
               {mode === 'dev'
@@ -162,6 +199,13 @@ export default function Harita() {
                       <View style={[styles.legendSwatch, { backgroundColor: l.color }]}>
                         <Text style={styles.legendNum}>{l.score}</Text>
                       </View>
+                      <Text style={styles.small}>{t(l.label)}</Text>
+                    </View>
+                  ))
+                : mode === 'diplo'
+                ? diploLegend.map((l) => (
+                    <View key={l.key} style={styles.legendItem}>
+                      <View style={[styles.legendSwatch, { backgroundColor: diploColors[l.key] }]} />
                       <Text style={styles.small}>{t(l.label)}</Text>
                     </View>
                   ))

@@ -314,7 +314,7 @@ do $$ begin
   perform public.set_army_order((select id from public.wars where kind = 'training'), 'attacker');
   raise exception 'HATA: asker emir verdi';
 exception when others then
-  if sqlerrm <> 'yalnız komutan emir verir' then raise; end if;
+  if sqlerrm <> 'yalnız komutan ve yüzbaşı üstü subaylar emir verir' then raise; end if;
 end $$;
 reset role;
 select private.admin_refill_energy('Isci');
@@ -1228,5 +1228,136 @@ do $$ begin
 exception when others then
   if sqlerrm not in ('bu ad uygun değil') and sqlerrm not like '%parti%' and sqlerrm not like '%altın%' then raise; end if;
 end $$;
+reset role;
+-- 33) Gensoru, yönetim biçimleri, parti kasası, ordu rütbeleri, etkinlikler
+reset role;
+update public.players set muted_until = null, banned_until = null, money = 1000000, gold = 500, energy = 1000 where nickname in ('Nusret', 'Isci');
+update public.players set home_region_id = (select home_region_id from public.players where nickname = 'Nusret'),
+                          region_id = (select home_region_id from public.players where nickname = 'Nusret') where nickname = 'Isci';
+update public.laws set status = 'rejected', finished_at = now() where status = 'voting';
+delete from public.parliament_seats;
+update public.states set leader_id = null where leader_id in (select id from public.players where nickname in ('Nusret', 'Isci'));
+update public.states set leader_id = '00000000-0000-0000-0000-000000000001', gov_form = 'presidential' where name = 'Türkiye';
+-- Isci milletvekili, Nusret başkan: oy hakkı 2 kişi
+insert into public.parliament_seats (state_id, player_id) select id, '00000000-0000-0000-0000-000000000002' from public.states where name = 'Türkiye';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.propose_law('impeach', '{}'::jsonb) as gensoru \gset
+reset role;
+select status = 'voting' as gensoru_oylamada from public.laws where id = :gensoru \gset go_
+\if :go_gensoru_oylamada
+\else
+  \echo 'HATA: gensoru 1/2 oyla geçti (2/3 gerekli)'
+  select 1/0;
+\endif
+-- Üçüncü bir milletvekili eklenir ve evet der: 2/3 sağlanır (Isci + Okur1, başkan hayır)
+insert into public.parliament_seats (state_id, player_id) select id, '00000000-0000-0000-0002-000000000001' from public.states where name = 'Türkiye';
+update public.players set home_region_id = (select home_region_id from public.players where nickname = 'Nusret') where nickname = 'Okur1';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0002-000000000001', false);
+select public.vote_law(:gensoru, true);
+reset role;
+select status = 'passed' and (select leader_id from public.states where name = 'Türkiye') is null as gensoru_gecti from public.laws where id = :gensoru \gset gg_
+\if :gg_gensoru_gecti
+\else
+  \echo 'HATA: gensoru geçmedi'
+  select status, note from public.laws where id = :gensoru;
+  select 1/0;
+\endif
+select count(*) = 1 as yeni_baskanlik_secimi from public.elections where state_id = (select id from public.states where name = 'Türkiye') and kind = 'president' and finished_at is null;
+-- Parlamenter sisteme geçiş: Isci'nin partisi en büyük parti olsun
+insert into public.parties (name, state_id, leader_id, color) select 'Test Partisi', id, '00000000-0000-0000-0000-000000000002', '#336699' from public.states where name = 'Türkiye';
+insert into public.party_members (player_id, party_id) select '00000000-0000-0000-0000-000000000002', id from public.parties where name = 'Test Partisi'
+  on conflict (player_id) do update set party_id = excluded.party_id;
+update public.parliament_seats set party_id = (select id from public.parties where name = 'Test Partisi') where player_id = '00000000-0000-0000-0000-000000000002';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.propose_law('gov_form', '{"form": "parliamentary"}'::jsonb) as parlamenter \gset
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0002-000000000001', false);
+select public.vote_law(:parlamenter, true);
+reset role;
+select (select gov_form from public.states where name = 'Türkiye') = 'parliamentary'
+   and (select leader_id from public.states where name = 'Türkiye') = '00000000-0000-0000-0000-000000000002'
+   and not exists (select 1 from public.elections where state_id = (select id from public.states where name = 'Türkiye') and kind = 'president' and finished_at is null)
+   as parlamenter_sistem \gset ps_
+\if :ps_parlamenter_sistem
+\else
+  \echo 'HATA: parlamenter sisteme geçilmedi'
+  select gov_form, leader_id from public.states where name = 'Türkiye';
+  select 1/0;
+\endif
+-- Diktatörlük: lider Isci; kanunu hemen geçer, seçim açılmaz
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.propose_law('gov_form', '{"form": "dictatorship"}'::jsonb) as diktator \gset
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0002-000000000001', false);
+select public.vote_law(:diktator, true);
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.propose_law('tax', '{"pct": 12}'::jsonb) as vergi \gset
+reset role;
+select (select work_tax_pct from public.states where name = 'Türkiye') = 12 as diktator_kanunu_aninda \gset dk_
+\if :dk_diktator_kanunu_aninda
+\else
+  \echo 'HATA: diktatörün kanunu hemen geçmedi'
+  select 1/0;
+\endif
+select private.run_elections((select id from public.states where name = 'Türkiye'));
+select not exists (select 1 from public.elections where state_id = (select id from public.states where name = 'Türkiye') and finished_at is null) as diktatorlukte_secim_yok;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0002-000000000001', false);
+do $$ begin
+  perform public.propose_law('tax', '{"pct": 5}'::jsonb);
+  raise exception 'HATA: diktatörlükte milletvekili kanun önerdi';
+exception when others then
+  if sqlerrm <> 'kanunu milletvekilleri ve başkan önerir' then raise; end if;
+end $$;
+-- Diktatör demokrasiye döner
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.propose_law('gov_form', '{"form": "presidential"}'::jsonb) > 0 as demokrasiye_donus;
+reset role;
+select gov_form = 'presidential' as baskanlik_geri from public.states where name = 'Türkiye';
+-- Parti kasası
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select (public.donate_to_party(50000, 10)->>'money')::bigint = 50000 as bagis;
+select (public.party_pay('Isci', 20000, 4)->>'money')::bigint = 30000 as odeme;
+do $$ begin
+  perform public.party_pay('Isci', 999999, 0);
+  raise exception 'HATA: kasadan fazla ödeme yapıldı';
+exception when others then
+  if sqlerrm <> 'parti kasasında yeterli bakiye yok' then raise; end if;
+end $$;
+select jsonb_array_length(public.party_profile((select id from public.parties where name = 'Test Partisi' limit 1))->'ledger') = 2 as kasa_kaydi;
+-- Ordu rütbeleri: Nusret komutan, Isci er → yüzbaşı → emir verebilir
+reset role;
+delete from public.army_members where player_id in ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002');
+delete from public.armies where commander_id = '00000000-0000-0000-0000-000000000001';
+insert into public.armies (name, commander_id) values ('Test Ordusu', '00000000-0000-0000-0000-000000000001');
+insert into public.army_members (player_id, army_id) select p, (select id from public.armies where name = 'Test Ordusu')
+  from unnest(array['00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002']::uuid[]) p;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+do $$ begin
+  perform public.set_army_order(null, null);
+  raise exception 'HATA: er emir verdi';
+exception when others then
+  if sqlerrm <> 'yalnız komutan ve yüzbaşı üstü subaylar emir verir' then raise; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.set_army_rank('00000000-0000-0000-0000-000000000002', 4::smallint);
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.set_army_order(null, null);
+select (public.army_overview()->'mine'->>'can_order')::boolean as emir_yetkisi_gorunur;
+-- Etkinlikler: XP ve hasar çarpanı
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.admin_create_event('xp', 2, 2) > 0 as etkinlik;
+reset role;
+select xp as xp_once from public.players where nickname = 'Isci' \gset
+select private.add_xp('00000000-0000-0000-0000-000000000002', 10);
+select (select xp from public.players where nickname = 'Isci') - :xp_once in (20) or (select level from public.players where nickname = 'Isci') > 1 as cift_xp;
+select count(*) >= 1 as etkinlik_duyurusu from public.announcements where title like '🎉 Etkinlik%';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select jsonb_array_length(public.active_events()) = 1 as etkinlik_gorunur;
 reset role;
 \echo 'TESTLER TAMAM'

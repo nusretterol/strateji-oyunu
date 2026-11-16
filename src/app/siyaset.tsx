@@ -29,7 +29,8 @@ type Law = {
   proposer: string | null;
   my_vote: boolean | null;
 };
-type LawKind = 'war' | 'tax' | 'build' | 'develop' | 'transfer';
+type LawKind = 'war' | 'tax' | 'build' | 'develop' | 'transfer' | 'impeach' | 'gov_form';
+type GovForm = 'presidential' | 'parliamentary' | 'dictatorship';
 type MyRegion = {
   id: number;
   name: string;
@@ -93,6 +94,13 @@ const lawKinds: { key: LawKind; label: string }[] = [
   { key: 'build', label: 'Bina' },
   { key: 'develop', label: 'Kaynak araştırması' },
   { key: 'transfer', label: 'Bütçe aktarımı' },
+  { key: 'impeach', label: 'Gensoru (başkanı görevden al)' },
+  { key: 'gov_form', label: 'Yönetim biçimi' },
+];
+const govForms: { key: GovForm; label: string; desc: string }[] = [
+  { key: 'presidential', label: 'Başkanlık sistemi', desc: 'Başkan seçimle gelir; meclis kanun yapar ve gensoruyla başkanı düşürebilir.' },
+  { key: 'parliamentary', label: 'Parlamenter sistem', desc: 'Başkanlık seçimi yapılmaz; meclisteki en büyük partinin genel başkanı devletin başına geçer.' },
+  { key: 'dictatorship', label: 'Diktatörlük', desc: 'Seçim yapılmaz; kanunu yalnız lider önerir ve hemen yürürlüğe girer. Lider ancak devrimle devrilir.' },
 ];
 const indexNames: Record<string, string> = { health: 'Sağlık', education: 'Eğitim', military: 'Askeri', development: 'Kalkınma' };
 const budgetNames: Record<string, string> = { money: 'Para', ...resourceNames };
@@ -208,6 +216,9 @@ function StateTab({ data, busy, now, run }: { data: Politics; busy: boolean; now
           <Text style={styles.small}>
             {t('Başkent {c} · {r} il · {n} vatandaş · Vergi %{x}', { c: st.capital ?? '—', r: st.regions, n: st.citizens, x: st.tax_pct })}
           </Text>
+          <Pressable accessibilityRole="link" onPress={() => router.navigate({ pathname: '/devlet/[id]', params: { id: String(st.id) } })} style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Text style={{ color: colors.gold, fontWeight: '800', fontSize: 12 }}>{t('Devlet sayfası ›')}</Text>
+          </Pressable>
           <Text style={styles.small}>{t('BÜTÇE')}</Text>
           {budget.length === 0 ? <Text style={styles.small}>{t('Bütçe boş')}</Text> : null}
           {budget.map(([k, v]) => (
@@ -320,6 +331,7 @@ function ProposeLaw({ data, busy, run }: { data: Politics; busy: boolean; run: R
   const [nickname, setNickname] = useState('');
   const [item, setItem] = useState('gold');
   const [amount, setAmount] = useState(10);
+  const [form, setForm] = useState<GovForm>('parliamentary');
 
   const regionList = kind === 'war' ? data.war_targets.map((w) => ({ id: w.id, name: `${w.name} · ${w.state ? trName(w.state) : t('devletsiz')}`, score: 0 })) : data.my_regions.map((r) => ({ id: r.id, name: r.name, score: r.dev_score }));
   const sel = data.my_regions.find((r) => r.id === region);
@@ -341,7 +353,11 @@ function ProposeLaw({ data, busy, run }: { data: Politics; busy: boolean; run: R
             ? { region_id: region, index }
             : kind === 'develop'
               ? { region_id: region, resource }
-              : { nickname, item, amount };
+              : kind === 'impeach'
+                ? {}
+                : kind === 'gov_form'
+                  ? { form }
+                  : { nickname, item, amount };
     run('propose_law', { p_kind: kind, p_params: params }, () => t('Kanun önerildi, oylamada'));
   }
 
@@ -426,6 +442,19 @@ function ProposeLaw({ data, busy, run }: { data: Politics; busy: boolean; run: R
               <Chip key={v} label={formatGold(v)} active={amount === v} onPress={() => setAmount(v)} />
             ))}
           </View>
+        </>
+      ) : null}
+
+      {kind === 'impeach' ? (
+        <Text style={styles.muted}>
+          {t('Başkanlık sisteminde başkanı görevden alır. Oy hakkı olanların üçte ikisi evet derse geçer ve hemen yeni başkanlık seçimi açılır.')}
+        </Text>
+      ) : null}
+      {kind === 'gov_form' ? (
+        <>
+          <SelectField label={t('Yeni yönetim biçimi')} value={form} options={govForms.map((g) => ({ key: g.key, label: t(g.label) }))} onChange={setForm} />
+          <Text style={styles.muted}>{t(govForms.find((g) => g.key === form)?.desc ?? '')}</Text>
+          <Text style={styles.small}>{t('Oy hakkı olanların üçte ikisi evet derse geçer.')}</Text>
         </>
       ) : null}
 

@@ -128,6 +128,10 @@ export function translateTitle(title: string): string {
   if (m) return `Accept ${m[2] === 'barış antlaşmasını' ? 'peace treaty' : 'military alliance'} with ${trName(m[1])}`;
   m = title.match(/^(.+) ile (barış antlaşmasının|askeri ittifakın) feshi$/);
   if (m) return `End ${m[2] === 'barış antlaşmasının' ? 'peace treaty' : 'military alliance'} with ${trName(m[1])}`;
+  m = title.match(/^Başkan (.+) için gensoru$/);
+  if (m) return `Impeachment of president ${m[1]}`;
+  m = title.match(/^Yönetim biçimi: (.+)$/);
+  if (m) return `Form of government: ${t(m[1])}`;
   m = title.match(/^(.+) oyuncusuna ([\d.]+) (.+) aktarımı$/);
   if (m) return `Transfer of ${m[2]} ${t(m[3] === 'para' ? 'Para' : m[3])} to ${m[1]}`;
   return title;

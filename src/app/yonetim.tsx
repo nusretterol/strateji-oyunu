@@ -75,6 +75,8 @@ const actionNames: Record<string, string> = {
   apply_preset: 'ayar paketi uyguladı',
   season_reset: 'sezonu sıfırladı',
   announcement: 'duyuru yayımladı',
+  create_event: 'etkinlik başlattı',
+  end_event: 'etkinliği bitirdi',
   delete_article: 'makale sildi',
   delete_comment: 'yorum sildi',
   dismiss_content_report: 'yazı şikayetini kapattı',
@@ -184,6 +186,52 @@ export default function Yonetim() {
 }
 
 type Run = (fn: string, args: Record<string, unknown>, ok: string) => Promise<boolean>;
+
+// Süreli etkinlik: XP / maaş / savaş hasarı çarpanı; oyunculara otomatik duyurulur
+function EventForm({ busy, run }: { busy: boolean; run: Run }) {
+  const [kind, setKind] = useState<'xp' | 'wage' | 'damage'>('xp');
+  const [mult, setMult] = useState('2');
+  const [hours, setHours] = useState('48');
+  const [startIn, setStartIn] = useState('0');
+  const kinds = [
+    { key: 'xp', label: 'XP' },
+    { key: 'wage', label: 'Maaş' },
+    { key: 'damage', label: 'Savaş hasarı' },
+  ] as const;
+  return (
+    <Panel>
+      <PanelTitle>Etkinlik başlat</PanelTitle>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        {kinds.map((k) => (
+          <Pressable
+            key={k.key}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: kind === k.key }}
+            onPress={() => setKind(k.key)}
+            style={[styles.tab, kind === k.key && styles.tabActive]}>
+            <Text style={[styles.tabText, kind === k.key && { color: colors.enemy }]}>{k.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+        <Text style={styles.small}>Çarpan</Text>
+        <TextInput accessibilityLabel="Çarpan" value={mult} onChangeText={setMult} keyboardType="decimal-pad" style={[styles.input, { width: 60 }]} />
+        <Text style={styles.small}>Süre (saat)</Text>
+        <TextInput accessibilityLabel="Süre" value={hours} onChangeText={setHours} keyboardType="number-pad" style={[styles.input, { width: 60 }]} />
+        <Text style={styles.small}>Kaç saat sonra</Text>
+        <TextInput accessibilityLabel="Başlangıç" value={startIn} onChangeText={setStartIn} keyboardType="number-pad" style={[styles.input, { width: 60 }]} />
+      </View>
+      <GameButton
+        tone="gold"
+        label="Etkinliği başlat ve duyur"
+        onPress={() =>
+          run('admin_create_event', { p_kind: kind, p_multiplier: Number(mult.replace(',', '.')), p_hours: Number(hours), p_start_in_hours: Number(startIn) || 0 }, 'Etkinlik başladı ve duyuruldu')
+        }
+        disabled={busy || !(Number(mult.replace(',', '.')) > 1) || !(Number(hours) >= 1)}
+      />
+    </Panel>
+  );
+}
 
 // Yönetici duyurusu: oyuncular açılışta görür (güncelleme notları da buradan)
 function AnnouncementForm({ busy, run }: { busy: boolean; run: Run }) {
@@ -332,6 +380,7 @@ function General({ data, dmReports, contentReports, feedback, clientErrors, busy
           ))}
         </Panel>
         {data.my_role === 'admin' ? <AnnouncementForm busy={busy} run={run} /> : null}
+        {data.my_role === 'admin' ? <EventForm busy={busy} run={run} /> : null}
         <Panel>
           <PanelTitle>Uygulama hataları</PanelTitle>
           {clientErrors.length === 0 ? <Text style={styles.small}>Açık hata yok.</Text> : null}

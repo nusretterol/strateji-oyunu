@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
+import { EventBanner } from '@/features/EventBanner';
 import { HeadlineTicker, type Headline } from '@/features/Headlines';
 import { ChatCard, FrontCard, MarketCard, RegionCard, type HomeOverview } from '@/features/HomeWidgets';
 import { QuestsPanel, type Quests } from '@/features/QuestsPanel';
@@ -133,6 +134,7 @@ export default function AnaUs() {
   return (
     <View style={{ flex: 1 }}>
       <Screen section="index" title={t('Ana üs')} subtitle={region ? region.name : ''}>
+        <EventBanner />
         <View style={styles.cols}>
           <Panel style={{ width: 210 }}>
             <Pressable accessibilityRole="button" accessibilityHint={t('Profilini aç')} onPress={() => router.push(`/oyuncu/${encodeURIComponent(player.nickname)}` as Href)}>

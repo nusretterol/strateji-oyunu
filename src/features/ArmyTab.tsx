@@ -28,12 +28,17 @@ export type ArmyOverview = {
     description: string | null;
     total_damage: number;
     is_commander: boolean;
+    can_order: boolean;
+    my_rank: number | null;
     commander: string | null;
     order: ArmyOrder | null;
-    members: { id: string; nickname: string; level: number; damage: number; is_commander: boolean }[];
+    members: { id: string; nickname: string; level: number; damage: number; is_commander: boolean; rank: number }[];
   } | null;
   armies: { id: number; name: string; description: string | null; total_damage: number; commander: string | null; members: number }[];
 };
+
+// Rütbeler: komutan verir; yüzbaşı (4) ve üstü hedef gösterebilir
+export const rankNames = ['', 'Er', 'Çavuş', 'Teğmen', 'Yüzbaşı', 'Albay'];
 
 export function orderText(o: ArmyOrder) {
   const where = o.kind === 'training' ? t('Eğitim savaşı') : o.kind === 'revolution' ? t('{r} devrimi', { r: o.region ?? '' }) : t('{r} cephesi', { r: o.region ?? '' });
@@ -45,6 +50,7 @@ export function orderText(o: ArmyOrder) {
 type Notify = (text: string, tone: 'reward' | 'error') => void;
 
 export function ArmyTab({ wars, notify, onChanged }: { wars: WarRow[]; notify: Notify; onChanged: () => void }) {
+  const [rankFor, setRankFor] = useState<string | null>(null);
   const { player, refresh } = useGame();
   const [data, setData] = useState<ArmyOverview | null>(null);
   const [busy, setBusy] = useState(false);
@@ -153,6 +159,11 @@ export function ArmyTab({ wars, notify, onChanged }: { wars: WarRow[]; notify: N
 
   const army = data.mine;
 
+  // Komutan bir askere rütbe verir: adına dokununca rütbe düğmeleri açılır
+  function rankMenu(m: { id: string }) {
+    setRankFor((cur) => (cur === m.id ? null : m.id));
+  }
+
   function confirmLeave() {
     Alert.alert(t('Ordudan ayrıl'), t('{a} ordusundan ayrılmak istiyor musun?', { a: army.name }), [
       { text: t('Vazgeç'), style: 'cancel' },
@@ -178,9 +189,10 @@ export function ArmyTab({ wars, notify, onChanged }: { wars: WarRow[]; notify: N
           </View>
         </Panel>
 
-        {army.is_commander ? (
+        {army.can_order ? (
           <Panel>
             <PanelTitle>{t('Hedef göster')}</PanelTitle>
+            {!army.is_commander ? <Text style={styles.small}>{t('Subay olarak ordunun hedefini belirleyebilirsin.')}</Text> : null}
             {wars.map((w) =>
               w.kind === 'training' ? (
                 <OrderButton
@@ -224,11 +236,23 @@ export function ArmyTab({ wars, notify, onChanged }: { wars: WarRow[]; notify: N
       <Panel style={{ width: 260 }}>
         <PanelTitle>{t('Askerler · {n}', { n: army.members.length })}</PanelTitle>
         {army.members.map((m, i) => (
-          <View key={m.id} style={styles.member}>
-            <Text style={[styles.muted, { flex: 1 }]} numberOfLines={1}>
-              {i + 1}. {m.nickname}
-              {m.is_commander ? ' ★' : ''} · {t('Sv {l}', { l: m.level })}
-            </Text>
+          <View key={m.id}>
+          <View style={styles.member}>
+            <Pressable
+              accessibilityRole={army.is_commander && !m.is_commander ? 'button' : undefined}
+              accessibilityHint={army.is_commander && !m.is_commander ? t('Rütbe ver') : undefined}
+              disabled={!army.is_commander || m.is_commander}
+              onPress={() => rankMenu(m)}
+              style={{ flex: 1, minHeight: 40, justifyContent: 'center' }}>
+              <Text style={styles.muted} numberOfLines={1}>
+                {i + 1}. {m.nickname}
+                {m.is_commander ? ' ★' : ''} · {t('Sv {l}', { l: m.level })}
+              </Text>
+              <Text style={[styles.small, { color: m.is_commander ? colors.gold : m.rank >= 4 ? colors.xp : colors.faint }]}>
+                {m.is_commander ? t('Komutan') : t(rankNames[m.rank] ?? 'Er')}
+                {army.is_commander && !m.is_commander ? ' ›' : ''}
+              </Text>
+            </Pressable>
             <Text style={[styles.bold, { color: colors.enemy, fontSize: 12 }]}>{formatGold(m.damage)}</Text>
             {army.is_commander && !m.is_commander ? (
               <Pressable
@@ -240,7 +264,27 @@ export function ArmyTab({ wars, notify, onChanged }: { wars: WarRow[]; notify: N
               </Pressable>
             ) : null}
           </View>
+          {rankFor === m.id ? (
+            <View style={styles.rankRow}>
+              {[1, 2, 3, 4, 5].map((r) => (
+                <Pressable
+                  key={r}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: m.rank === r }}
+                  disabled={busy || m.rank === r}
+                  onPress={() => {
+                    setRankFor(null);
+                    run('set_army_rank', { p_player: m.id, p_rank: r }, t('{n} artık {r}', { n: m.nickname, r: t(rankNames[r]) }));
+                  }}
+                  style={[styles.rankChip, m.rank === r && { borderColor: colors.xp }]}>
+                  <Text style={{ color: m.rank === r ? colors.xp : colors.muted, fontSize: 11, fontWeight: '800' }}>{t(rankNames[r])}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          </View>
         ))}
+        {army.is_commander ? <Text style={styles.small}>{t('Rütbe vermek için askerin adına dokun. Yüzbaşı ve Albay hedef gösterebilir.')}</Text> : null}
         <Pressable accessibilityRole="button" onPress={confirmLeave} style={{ minHeight: 40, justifyContent: 'center' }}>
           <Text style={{ color: colors.faint, fontSize: 12 }}>{t('Ordudan ayrıl')}</Text>
         </Pressable>
@@ -277,6 +321,8 @@ function OrderButton({
 }
 
 const styles = StyleSheet.create({
+  rankRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, paddingBottom: 6 },
+  rankChip: { minHeight: 40, paddingHorizontal: 8, borderRadius: 8, borderWidth: 2, borderColor: colors.line, justifyContent: 'center' },
   cols: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   rank: { color: colors.muted, fontSize: 18, fontWeight: '900', width: 26, textAlign: 'center' },

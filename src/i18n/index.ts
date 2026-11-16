@@ -63,6 +63,8 @@ const patterns: [RegExp, string][] = [
   [/^ikamet en erken (.+) değişebilir$/, 'You can change residence after $1'],
   [/^sohbette susturuldun: (.+) tarihine kadar$/, 'You are muted in chat until $1'],
   [/^biraz yavaş, (\d+) saniyede bir mesaj$/, 'Slow down: one message every $1 seconds'],
+  [/^yeni makale için (\d+) dakika bekle$/, 'Wait $1 minutes for your next article'],
+  [/^makale yazmak için en az (\d+) seviye olmalısın$/, 'You need level $1 to write articles'],
   [/^hesabın askıya alındı \((.+) tarihine kadar\)(.*)$/, 'Your account is suspended until $1$2'],
   [/^devlet bütçesinde yeterli altın yok \((.+) altın gerekli\)$/, 'Not enough gold in the state budget ($1 needed)'],
   [/^aynı anda en fazla (\d+) kanun oylanabilir$/, 'At most $1 laws can be voted at once'],

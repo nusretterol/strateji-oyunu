@@ -784,4 +784,88 @@ exception when others then
   if sqlerrm like 'HATA%' then raise; end if;
 end $$;
 reset role;
+-- 27) Gazete ve makaleler
+update public.players set level = greatest(level, 5), money = money + 500000 where nickname in ('Nusret', 'Isci');
+update public.players set muted_until = null, banned_until = null where nickname in ('Nusret', 'Isci');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+do $$ begin
+  perform public.publish_article('Başlık', 'Gazetesi olmadan yazılan makale denemesi.');
+  raise exception 'HATA: gazetesiz makale yayımlandı';
+exception when others then
+  if sqlerrm <> 'önce bir gazete kurmalısın' then raise; end if;
+end $$;
+select public.create_newspaper('  Sabah   Postası ', 'Günün haberleri') > 0 as gazete_kuruldu;
+do $$ begin
+  perform public.create_newspaper('İkinci', null);
+  raise exception 'HATA: ikinci gazete kuruldu';
+exception when others then
+  if sqlerrm <> 'zaten bir gazeten var' then raise; end if;
+end $$;
+select (public.newspaper_info()->'paper'->>'name') = 'Sabah Postası' as ad_temiz;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.subscribe_newspaper((public.newspaper_info(null, 'Nusret')->'paper'->>'id')::bigint, true) = 1 as abone_oldu;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.publish_article('Savaş başladı', E'Komşumuz sınırda asker topluyor.\n\n\n\nHazır olun!') as makale \gset mk_
+do $$ begin
+  perform public.publish_article('İkinci makale', 'Bekleme süresi dolmadan ikinci makale denemesi.');
+  raise exception 'HATA: bekleme süresi işlemedi';
+exception when others then
+  if sqlerrm not like 'yeni makale için % dakika bekle' then raise; end if;
+end $$;
+select (public.article_get(:mk_makale)->>'body') = E'Komşumuz sınırda asker topluyor.\n\nHazır olun!' as paragraf_korundu;
+do $$ begin
+  perform public.like_article((public.articles_feed('new')->'items'->0->>'id')::bigint, true);
+  raise exception 'HATA: kendi makalesini beğendi';
+exception when others then
+  if sqlerrm <> 'kendi makaleni beğenemezsin' then raise; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select (public.newspaper_info(null, 'Nusret')->'paper'->>'subscribed')::boolean as abonelik_gorunur;
+select public.like_article(:mk_makale, true) = 1 as begendi;
+select public.like_article(:mk_makale, true) = 1 as cift_begeni_yok;
+select public.comment_article(:mk_makale, 'Katılıyorum!') as yorum \gset ym_
+select public.comment_article(:mk_makale, 'Bir yorum daha') > 0 as ikinci_yorum;
+select jsonb_array_length(public.articles_feed('new')->'items') = 1 as yeni_akis;
+select jsonb_array_length(public.articles_feed('subs')->'items') = 1 as abonelik_akisi;
+select jsonb_array_length(public.articles_feed('state')->'items') >= 0 as devlet_akisi;
+select (public.articles_feed('top')->'items'->0->>'liked')::boolean as begenildi_gorunur;
+do $$ begin
+  perform public.report_content('comment', (select (c->>'id')::bigint from jsonb_array_elements(public.article_get((public.articles_feed('new')->'items'->0->>'id')::bigint)->'comment_list') c where (c->>'mine')::boolean limit 1), 'deneme');
+  raise exception 'HATA: kendi yorumunu şikayet etti';
+exception when others then
+  if sqlerrm <> 'kendi yazını şikayet edemezsin' then raise; end if;
+end $$;
+reset role;
+select count(*) = 1 as abone_bildirimi from public.notifications where kind = 'article_new' and player_id = '00000000-0000-0000-0000-000000000002' \gset an_
+\if :an_abone_bildirimi
+\else
+  \echo 'HATA: aboneye makale bildirimi gitmedi'
+  select 1/0;
+\endif
+select count(*) = 1 as yorum_bildirimi_tek from public.notifications where kind = 'article_comment' and player_id = '00000000-0000-0000-0000-000000000001' \gset yb_
+\if :yb_yorum_bildirimi_tek
+\else
+  \echo 'HATA: yorum bildirimi tek olmalı'
+  select 1/0;
+\endif
+select comments = 2 and likes = 1 as sayaclar from public.articles where id = :mk_makale \gset sy_
+\if :sy_sayaclar
+\else
+  \echo 'HATA: beğeni/yorum sayaçları yanlış'
+  select 1/0;
+\endif
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.report_content('comment', :ym_yorum, 'hakaret');
+select jsonb_array_length(public.mod_content_reports()) = 1 as icerik_sikayeti;
+select public.mod_resolve_content_report((public.mod_content_reports()->0->>'report_id')::bigint, true);
+select (public.article_get(:mk_makale)->>'comments')::int = 1 as yorum_silindi;
+-- Makale yazarı kendi makalesindeki yorumu silebilir
+select public.delete_comment((public.article_get(:mk_makale)->'comment_list'->0->>'id')::bigint);
+select (public.article_get(:mk_makale)->>'comments')::int = 0 as yazar_yorumu_sildi;
+select public.delete_article(:mk_makale);
+select public.article_get(:mk_makale) is null as makale_silindi;
+reset role;
+select count(*) = 1 as gazete_ucreti_defterde from public.ledger where reason = 'newspaper';
 \echo 'TESTLER TAMAM'

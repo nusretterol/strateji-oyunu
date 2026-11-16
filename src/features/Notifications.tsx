@@ -55,6 +55,10 @@ export function notificationText(n: Item): { text: string; icon: keyof typeof Io
         icon: 'trophy',
         color: colors.gold,
       };
+    case 'article_new':
+      return { text: t('{p} yeni makale yayımladı: {t}', { p: String(p.paper ?? ''), t: String(p.title ?? '') }), icon: 'newspaper', color: colors.money };
+    case 'article_comment':
+      return { text: t('{b} makalene yorum yaptı: {t}', { b: String(p.by ?? ''), t: String(p.title ?? '') }), icon: 'chatbox-ellipses', color: colors.money };
     default:
       return { text: n.kind, icon: 'notifications', color: colors.muted };
   }

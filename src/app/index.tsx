@@ -166,6 +166,9 @@ export default function AnaUs() {
                 <Text style={[styles.small, { color: colors.xp, fontWeight: '800' }]}>🎖 {t('Başarımlar')}</Text>
               </Pressable>
             </View>
+            <Pressable accessibilityRole="button" onPress={() => router.push('/gazete' as Href)} style={[styles.chipLink, { flex: 0 }]}>
+              <Text style={[styles.small, { color: colors.money, fontWeight: '800' }]}>📰 {t('Gazete')}</Text>
+            </Pressable>
             <LangSwitch />
             <Pressable accessibilityRole="button" onPress={signOut} style={{ marginTop: 'auto', minHeight: 44, justifyContent: 'center' }}>
               <Text style={{ color: colors.faint, fontSize: 12 }}>{t('Çıkış yap')}</Text>

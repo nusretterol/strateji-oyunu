@@ -49,6 +49,10 @@ export default function OyuncuProfili() {
   }, [nick]);
 
   const [blocked, setBlocked] = useState(false);
+  const [paper, setPaper] = useState<{ id: number; name: string } | null>(null);
+  useEffect(() => {
+    if (nick) supabase.rpc('newspaper_info', { p_owner: nick }).then(({ data }) => setPaper((data as { paper: { id: number; name: string } | null } | null)?.paper ?? null));
+  }, [nick]);
   useEffect(() => {
     if (nick) supabase.rpc('is_blocked', { p_nickname: nick }).then(({ data }) => setBlocked(data === true));
   }, [nick]);
@@ -210,6 +214,11 @@ export default function OyuncuProfili() {
             <Row label={t('Ordu')} value={p.army ? `${p.army.name}${p.army.is_commander ? ` · ${t('Komutan')}` : ''}` : t('Yok')} />
             <Row label={t('Fabrika')} value={String(p.factories)} />
             {p.workplace ? <Row label={t('İşyeri')} value={trName(p.workplace)} /> : null}
+            {paper ? (
+              <Pressable accessibilityRole="link" onPress={() => router.navigate({ pathname: '/gazete', params: { paper: String(paper.id) } })} style={styles.link}>
+                <Text style={{ color: colors.money, fontWeight: '800' }}>📰 {t('Gazetesi: {n}', { n: paper.name })} ›</Text>
+              </Pressable>
+            ) : null}
             <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.link}>
               <Text style={{ color: colors.money, fontWeight: '800' }}>‹ {t('Geri')}</Text>
             </Pressable>

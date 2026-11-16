@@ -12,7 +12,7 @@ import { formatAmount, formatGold } from '@/game/format';
 import { errorText, isPremium, useGame } from '@/game/GameProvider';
 import { perkNames, resourceNames, resourceUnits, type ResourceKey } from '@/game/types';
 import { formatDuration, useNow } from '@/game/useNow';
-import { setLang, t, useLang } from '@/i18n';
+import { t } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
@@ -169,7 +169,9 @@ export default function AnaUs() {
             <Pressable accessibilityRole="button" onPress={() => router.push('/gazete' as Href)} style={[styles.chipLink, { flex: 0 }]}>
               <Text style={[styles.small, { color: colors.money, fontWeight: '800' }]}>📰 {t('Gazete')}</Text>
             </Pressable>
-            <LangSwitch />
+            <Pressable accessibilityRole="button" onPress={() => router.push('/ayarlar' as Href)} style={[styles.chipLink, { flex: 0 }]}>
+              <Text style={[styles.small, { color: colors.muted, fontWeight: '800' }]}>⚙ {t('Ayarlar')}</Text>
+            </Pressable>
             <Pressable accessibilityRole="button" onPress={signOut} style={{ marginTop: 'auto', minHeight: 44, justifyContent: 'center' }}>
               <Text style={{ color: colors.faint, fontSize: 12 }}>{t('Çıkış yap')}</Text>
             </Pressable>
@@ -270,24 +272,6 @@ export default function AnaUs() {
 }
 
 // Dil seçimi: Türkçe / English
-function LangSwitch() {
-  const lang = useLang();
-  return (
-    <View style={{ flexDirection: 'row', gap: 6 }}>
-      {(['tr', 'en'] as const).map((l) => (
-        <Pressable
-          key={l}
-          accessibilityRole="radio"
-          accessibilityState={{ selected: lang === l }}
-          onPress={() => setLang(l)}
-          style={[styles.lang, lang === l && { borderColor: colors.friend }]}>
-          <Text style={{ color: lang === l ? colors.friend : colors.muted, fontWeight: '800', fontSize: 12 }}>{l === 'tr' ? 'Türkçe' : 'English'}</Text>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
 function Stat({ label, value }: { label: string; value: number }) {
   return (
     <View style={styles.stat}>
@@ -311,7 +295,6 @@ const styles = StyleSheet.create({
   knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.text },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   stats: { flexDirection: 'row', gap: 6 },
-  lang: { flex: 1, minHeight: 36, borderRadius: 10, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   stat: { flex: 1, backgroundColor: colors.panelAlt, borderRadius: 10, paddingVertical: 6, alignItems: 'center' },
   statLabel: { color: colors.muted, fontSize: 10.5, fontWeight: '600' },
   statValue: { color: colors.text, fontSize: 18, fontWeight: '800' },

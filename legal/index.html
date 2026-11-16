@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strateji Oyunu · Gizlilik Politikası ve Hesap Silme</title>
+<style>
+  :root { --bg: #0f0c24; --panel: #1a1638; --text: #ece9ff; --muted: #b3acd9; --accent: #2ee6a6; --gold: #ffc94d; --line: #2c2652; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+  header { border-bottom: 1px solid var(--line); padding-bottom: 16px; margin-bottom: 8px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  h2 { font-size: 21px; margin: 36px 0 8px; color: var(--accent); }
+  h3 { font-size: 17px; margin: 22px 0 6px; }
+  p, li { color: var(--text); }
+  .muted { color: var(--muted); font-size: 14px; }
+  nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; }
+  nav a, .lang a { color: var(--bg); background: var(--accent); text-decoration: none; padding: 8px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; }
+  .lang { float: right; }
+  .lang a { background: var(--panel); color: var(--muted); border: 1px solid var(--line); }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin: 14px 0; }
+  .todo { color: var(--gold); font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 15px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  ol li, ul li { margin: 4px 0; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 48px 0; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="lang"><a href="#english">English</a></div>
+    <h1>Strateji Oyunu</h1>
+    <p class="muted">Gizlilik Politikası ve Hesap Silme · Son güncelleme: 16 Kasım 2026</p>
+    <nav>
+      <a href="#gizlilik">Gizlilik politikası</a>
+      <a href="#hesap-silme">Hesabımı sil</a>
+    </nav>
+  </header>
+
+  <section id="gizlilik">
+    <h2>Gizlilik politikası</h2>
+    <p>Bu politika, Strateji Oyunu mobil uygulamasının (“oyun”) hangi verileri topladığını, neden kullandığını ve nasıl sildiğini anlatır. Oyunu oynayarak bu politikayı kabul etmiş olursun.</p>
+
+    <h3>Topladığımız veriler</h3>
+    <table>
+      <tr><th>Veri</th><th>Neden</th></tr>
+      <tr><td>E-posta adresi</td><td>Kayıt, giriş ve şifre sıfırlama kodu göndermek için.</td></tr>
+      <tr><td>Kullanıcı adı ve şifre</td><td>Hesabına giriş için. Şifre yalnızca şifrelenmiş (hash) olarak saklanır; biz dahil kimse göremez.</td></tr>
+      <tr><td>Oyun verileri</td><td>Seviye, bakiye, eşyalar, savaş, siyaset ve pazar kayıtları; oyunun çalışması için.</td></tr>
+      <tr><td>Yazdıkların</td><td>Sohbet mesajları, özel mesajlar, makaleler ve yorumlar; diğer oyunculara iletmek için.</td></tr>
+      <tr><td>IP adresinin özeti ve cihaz kurulum kimliği</td><td>Çoklu hesap ve hileyi önlemek için. IP adresinin kendisi saklanmaz; yalnızca geri çevrilemeyen bir özeti tutulur. Kurulum kimliği uygulamanın ürettiği rastgele bir koddur; reklam kimliği değildir.</td></tr>
+      <tr><td>Geri bildirimler</td><td>Gönderdiğin hata bildirimi ve öneriler; oyunu düzeltmek için.</td></tr>
+    </table>
+    <p>Konum, rehber, fotoğraf, mikrofon ya da reklam kimliği toplamıyoruz. Verilerini satmıyoruz ve reklam için kullanmıyoruz.</p>
+
+    <h3>Kimler görebilir</h3>
+    <ul>
+      <li>Kullanıcı adın, seviyen, gücün, rozetlerin, siyasi ve askeri bilgilerin ile herkese açık sohbet mesajların, makalelerin ve yorumların diğer oyunculara görünür. Bakiyen kimseye gösterilmez.</li>
+      <li>Özel mesajları yalnızca yazışan iki oyuncu görür. Bir mesaj şikayet edilirse moderatör yalnızca o mesajı ve aynı kişinin önceki üç mesajını görür.</li>
+      <li>Moderatörler ve yöneticiler kuralları uygulamak için şikayet edilen içerikleri ve oyun kayıtlarını görebilir.</li>
+    </ul>
+
+    <h3>Hizmet sağlayıcılar</h3>
+    <ul>
+      <li><strong>Supabase</strong>: veritabanı ve giriş sistemi (verilerin burada saklanır).</li>
+      <li><strong>Expo</strong>: uygulama güncellemelerinin dağıtımı.</li>
+    </ul>
+    <p>Uygulama içi satın alma ya da reklam eklendiğinde bu politika güncellenecek ve oyun içinde duyurulacaktır.</p>
+
+    <h3>Saklama ve güvenlik</h3>
+    <p>Verilerin hesabın açık olduğu sürece saklanır. Bağlantılar şifrelidir (HTTPS) ve her oyuncu yalnızca kendi verisine erişebilir. Hesabını sildiğinde verilerin hemen silinir; sistem yedeklerinden en geç 30 gün içinde kalkar.</p>
+
+    <h3>Çocuklar</h3>
+    <p>Oyun 13 yaşından küçükler için tasarlanmamıştır. 13 yaşından küçük birinin hesap açtığını öğrenirsek hesabı sileriz.</p>
+
+    <h3>Hakların</h3>
+    <p>Verilerine erişme, düzeltme ve silme hakkın var. Hesabını oyun içinden kendin silebilir ya da aşağıdaki adresten bize yazabilirsin.</p>
+
+    <h3>İletişim</h3>
+    <div class="box">E-posta: <span class="todo">[İLETİŞİM E-POSTASI]</span></div>
+  </section>
+
+  <section id="hesap-silme">
+    <h2>Hesabımı sil</h2>
+    <p>Strateji Oyunu hesabını ve ona bağlı verileri istediğin zaman silebilirsin.</p>
+
+    <h3>Oyun içinden (hemen)</h3>
+    <ol>
+      <li>Oyunu aç, ana sayfadaki <strong>⚙ Ayarlar</strong>'a gir.</li>
+      <li>En alttaki <strong>Hesabı sil</strong> bölümüne kullanıcı adını yaz.</li>
+      <li><strong>Hesabımı kalıcı olarak sil</strong>'e bas. Hesabın hemen silinir ve oturumun kapanır.</li>
+    </ol>
+
+    <h3>Oyuna giremiyorsan</h3>
+    <div class="box">
+      Hesabına kayıtlı e-posta adresinden <span class="todo">[İLETİŞİM E-POSTASI]</span> adresine <strong>“Hesap silme talebi”</strong> konulu bir e-posta gönder ve kullanıcı adını yaz. Hesabın 7 gün içinde silinir ve sana bilgi verilir.
+    </div>
+
+    <h3>Neler silinir</h3>
+    <ul>
+      <li>Giriş hesabın (e-posta, kullanıcı adı, şifre) ve oyuncu profilin.</li>
+      <li>Bakiyen, altının, eşyaların, statların, başarımların, pazar tekliflerin.</li>
+      <li>Sohbet mesajların, özel mesajların, gazeten, makalelerin, yorumların ve beğenilerin.</li>
+      <li>Oturum kayıtların (IP özeti ve kurulum kimliği), bildirimlerin ve geri bildirimlerin.</li>
+    </ul>
+    <h3>Neler kalır</h3>
+    <ul>
+      <li>Sahibi olduğun fabrikalar devletine geçer; parti başkanlığın ve ordu komutanlığın başka bir üyeye devredilir.</li>
+      <li>Savaş, pazar ve kanun kayıtlarında senin adın yerine kimse görünmez; oyun dünyasının tutarlılığı için yalnızca adsız sonuçlar (ör. bir savaşın toplam hasarı) kalır.</li>
+      <li>Sistem yedeklerindeki kopyalar en geç 30 gün içinde silinir.</li>
+    </ul>
+    <p class="muted">Silinen hesap geri getirilemez. Satın aldığın altın ve premium da silinir.</p>
+  </section>
+
+  <hr>
+
+  <section id="english" lang="en">
+    <h2>Privacy policy (English)</h2>
+    <p>This policy explains what the Strateji Oyunu mobile game collects, why, and how it is deleted.</p>
+    <h3>What we collect</h3>
+    <ul>
+      <li><strong>Email address</strong>: sign-up, sign-in and password reset codes.</li>
+      <li><strong>Username and password</strong>: to sign in. Passwords are stored only as hashes.</li>
+      <li><strong>Game data</strong>: level, balances, items, war, politics and market records.</li>
+      <li><strong>What you write</strong>: chat, private messages, articles and comments, to deliver them to other players.</li>
+      <li><strong>A one-way hash of your IP address and a random install ID</strong>: to prevent multi-accounting and cheating. Your IP address itself is not stored; the install ID is not an advertising ID.</li>
+      <li><strong>Feedback</strong> you send.</li>
+    </ul>
+    <p>We do not collect location, contacts, photos, microphone or advertising IDs, and we do not sell your data.</p>
+    <h3>Who can see it</h3>
+    <p>Your username, level, power, badges, political and military info, and public chat, articles and comments are visible to other players. Your balance is not. Private messages are visible only to the two players; if a message is reported, a moderator sees only that message and the sender's three previous messages to the reporter.</p>
+    <h3>Service providers</h3>
+    <p>Supabase (database and sign-in) and Expo (app update delivery). This policy will be updated before in-app purchases or ads are added.</p>
+    <h3>Retention, security, children</h3>
+    <p>Data is kept while your account exists, transmitted over HTTPS, and each player can access only their own data. Deleted accounts are removed immediately and from backups within 30 days. The game is not designed for children under 13.</p>
+    <h3 id="delete-account">Delete your account</h3>
+    <ol>
+      <li>In the game: <strong>⚙ Settings → Delete account</strong>, type your username and confirm. Deletion is immediate.</li>
+      <li>Can't sign in? Email <span class="todo">[CONTACT EMAIL]</span> from your registered address with the subject “Account deletion request” and your username. We delete it within 7 days.</li>
+    </ol>
+    <p>Deleted: your sign-in account, profile, balances, items, achievements, chat and private messages, newspaper, articles, comments, likes, session records, notifications and feedback. Kept: factories pass to the state; party/army leadership passes to another member; only anonymous aggregates (e.g. a war's total damage) remain. Backups are purged within 30 days. Deletion cannot be undone; purchased gold and premium are lost.</p>
+    <h3>Contact</h3>
+    <p><span class="todo">[CONTACT EMAIL]</span></p>
+  </section>
+</main>
+</body>
+</html>

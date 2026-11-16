@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { GameButton } from '@/components/ui';
 import { Field } from '@/features/LoginScreen';
@@ -27,6 +27,7 @@ export function CreateCharacterScreen() {
   const [nickname, setNickname] = useState('');
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
+  const [invite, setInvite] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,24 +71,28 @@ export function CreateCharacterScreen() {
       return;
     }
     const { error: e } = await supabase.rpc('create_player', { p_nickname: name, p_home_region: selected });
-    setBusy(false);
     if (e) {
+      setBusy(false);
       setError(/nickname/.test(e.message) ? t('Bu kullanıcı adı alınmış.') : errorText(e));
       return;
     }
+    // Davet kodu isteğe bağlı: geçersizse oyun yine açılır, kod Ayarlar'dan tekrar girilebilir
+    if (invite.trim()) await supabase.rpc('redeem_invite', { p_code: invite.trim() });
+    setBusy(false);
     await refresh();
   }
 
   const chosen = regions.find((r) => r.id === selected);
   return (
     <View style={styles.wrap}>
-      <View style={styles.left}>
+      <ScrollView style={{ width: 280, flexGrow: 0 }} contentContainerStyle={styles.left} keyboardShouldPersistTaps="handled">
         <Text style={styles.step}>{t('ADIM 1 / 5')}</Text>
         <Text style={styles.hero}>{t('Hesabını oluştur')}</Text>
         <Text style={styles.sub}>{t('Kullanıcı adın ve şifrenle her cihazdan giriş yapacaksın. Vatanını savunurken ek hasar verirsin.')}</Text>
         <Field label={t('Kullanıcı adın (oyunda görünen ad)')} value={nickname} onChange={setNickname} autoComplete="username" />
         <Field label={t('Şifre (en az 8 karakter, harf ve rakam)')} value={password} onChange={setPassword} secure autoComplete="new-password" />
         <Field label={t('Şifre tekrar')} value={again} onChange={setAgain} secure autoComplete="new-password" />
+        <Field label={t('Davet kodu (isteğe bağlı)')} value={invite} onChange={setInvite} />
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <GameButton
           label={busy ? t('Oluşturuluyor…') : chosen ? t('{r} ile başla', { r: chosen.name }) : t('Vatan seç')}
@@ -97,7 +102,7 @@ export function CreateCharacterScreen() {
         <Pressable accessibilityRole="button" onPress={signOut} style={{ minHeight: 44, justifyContent: 'center' }}>
           <Text style={{ color: colors.faint, fontSize: 12 }}>{t('Farklı e-postayla gir')}</Text>
         </Pressable>
-      </View>
+      </ScrollView>
       <View style={styles.grid}>
         {regions.map((r) => {
           const on = r.id === selected;
@@ -123,7 +128,7 @@ export function CreateCharacterScreen() {
 
 const styles = StyleSheet.create({
   wrap: { flex: 1, flexDirection: 'row', backgroundColor: colors.bg, padding: 16, gap: 16 },
-  left: { width: 280, gap: 8, justifyContent: 'center' },
+  left: { flexGrow: 1, gap: 8, justifyContent: 'center' },
   step: { color: colors.gold, fontSize: 12, fontWeight: '800', letterSpacing: 1.5 },
   hero: { color: colors.text, fontSize: 26, fontWeight: '800' },
   sub: { color: colors.muted, fontSize: 13 },

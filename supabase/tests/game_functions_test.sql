@@ -1021,4 +1021,103 @@ select count(*) filter (where (a->>'key') in ('article_1', 'article_week_1') and
 reset role;
 update public.game_config set value = 3 where key = 'article_min_level';
 update public.game_config set value = 3600 where key = 'article_cooldown_sec';
+-- 30) Ayarlar: bildirim tercihi, geri bildirim, davet, hesap silme
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select (public.set_notify_pref('market', false)->>'market') = 'false' as tercih_kaydedildi;
+reset role;
+select count(*) as pazar_once from public.notifications where player_id = '00000000-0000-0000-0000-000000000002' and kind = 'market_sold' \gset
+select private.notify('00000000-0000-0000-0000-000000000002', 'market_sold', '{}'::jsonb);
+select private.notify('00000000-0000-0000-0000-000000000002', 'tournament_reward', '{}'::jsonb);
+select (select count(*) from public.notifications where player_id = '00000000-0000-0000-0000-000000000002' and kind = 'market_sold') = :pazar_once as susturulan_gelmedi \gset sg_
+\if :sg_susturulan_gelmedi
+\else
+  \echo 'HATA: kapatılan bildirim kategorisi yine yazıldı'
+  select 1/0;
+\endif
+select count(*) >= 1 as odul_bildirimi_geldi from public.notifications where player_id = '00000000-0000-0000-0000-000000000002' and kind = 'tournament_reward';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.set_notify_pref('market', true) is not null as tercih_geri_acildi;
+select public.send_feedback('bug', 'Harita yakınlaşınca titriyor', 'android 1.1.0') > 0 as geri_bildirim;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select jsonb_array_length(public.mod_feedback()) = 1 as panelde_geri_bildirim;
+select public.mod_resolve_feedback((public.mod_feedback()->0->>'id')::bigint);
+select jsonb_array_length(public.mod_feedback()) = 0 as geri_bildirim_kapandi;
+reset role;
+-- Davet: yeni oyuncu Davetli, Nusret'in kodunu girer
+insert into auth.users (id) values ('00000000-0000-0000-0003-000000000001') on conflict do nothing;
+insert into public.players (id, nickname, home_region_id, region_id)
+  select '00000000-0000-0000-0003-000000000001', 'Davetli', home_region_id, region_id from public.players where nickname = 'Nusret';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0003-000000000001', false);
+do $$ begin
+  perform public.redeem_invite('Davetli');
+  raise exception 'HATA: kendi kodunu kullandı';
+exception when others then
+  if sqlerrm <> 'kendi davet kodunu kullanamazsın' then raise; end if;
+end $$;
+reset role;
+-- Aynı ağdan: ikisine de aynı IP özeti verilir, davet reddedilmeli
+insert into public.session_log (player_id, ip_hash, install_id) values
+  ('00000000-0000-0000-0003-000000000001', 'ortak-ag', 'k1'), ('00000000-0000-0000-0000-000000000001', 'ortak-ag', 'k2');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0003-000000000001', false);
+do $$ begin
+  perform public.redeem_invite('Nusret');
+  raise exception 'HATA: aynı ağdan davet kabul edildi';
+exception when others then
+  if sqlerrm <> 'aynı cihaz ya da ağdan davet kabul edilmez' then raise; end if;
+end $$;
+reset role;
+delete from public.session_log where ip_hash = 'ortak-ag';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0003-000000000001', false);
+select public.redeem_invite('nusret') = 'Nusret' as davet_kabul;
+do $$ begin
+  perform public.redeem_invite('Isci');
+  raise exception 'HATA: ikinci davet kodu kabul edildi';
+exception when others then
+  if sqlerrm <> 'zaten bir davet kodu kullandın' then raise; end if;
+end $$;
+reset role;
+select gold as nusret_altin from public.players where nickname = 'Nusret' \gset
+update public.players set level = (select value from public.game_config where key = 'invite_level')::int where nickname = 'Davetli';
+select (select gold from public.players where nickname = 'Nusret') - :nusret_altin = 50
+   and (select gold from public.players where nickname = 'Davetli') = 25 as davet_odulu \gset do_
+\if :do_davet_odulu
+\else
+  \echo 'HATA: davet ödülü ödenmedi'
+  select 1/0;
+\endif
+update public.players set level = level + 1 where nickname = 'Davetli';
+select (select gold from public.players where nickname = 'Nusret') - :nusret_altin = 50 as davet_odulu_tek \gset dt_
+\if :dt_davet_odulu_tek
+\else
+  \echo 'HATA: davet ödülü iki kez ödendi'
+  select 1/0;
+\endif
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select (public.settings_overview()->'invite'->>'total')::int = 1 as davet_listesi;
+-- Hesap silme: Davetli bir partiye katılmış olsun; partinin lideri o
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0003-000000000001', false);
+do $$ begin
+  perform public.delete_my_account('yanlis');
+  raise exception 'HATA: onaysız silindi';
+exception when others then
+  if sqlerrm <> 'onay için kullanıcı adını aynen yaz' then raise; end if;
+end $$;
+select public.send_message('world', 'veda mesajı') > 0 as mesaj;
+select public.delete_my_account('davetli');
+reset role;
+select not exists (select 1 from public.players where nickname = 'Davetli')
+   and not exists (select 1 from auth.users where id = '00000000-0000-0000-0003-000000000001')
+   and not exists (select 1 from public.chat_messages where body = 'veda mesajı') as hesap_silindi \gset hs_
+\if :hs_hesap_silindi
+\else
+  \echo 'HATA: hesap tam silinmedi'
+  select 1/0;
+\endif
+select count(*) = 1 as silme_kaydi from public.admin_actions where action = 'account_deleted';
 \echo 'TESTLER TAMAM'

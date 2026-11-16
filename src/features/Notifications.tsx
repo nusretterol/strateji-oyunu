@@ -79,6 +79,10 @@ export function notificationText(n: Item): { text: string; icon: keyof typeof Io
       };
     case 'ally_attacked':
       return { text: t('Müttefikimiz {a} saldırı altında: {r}. Yardıma koş!', { a: trName(String(p.ally ?? '')), r: region }), icon: 'shield', color: colors.enemy };
+    case 'invite_joined':
+      return { text: t('{n} davetini kabul etti! {l}. seviyeye gelince ikiniz de altın kazanacaksınız.', { n: String(p.nickname ?? ''), l: p.level }), icon: 'person-add', color: colors.gold };
+    case 'invite_reward':
+      return { text: t('Davet ödülü: {n} ile birlikte · +{g} altın', { n: String(p.nickname ?? ''), g: formatGold(p.gold) }), icon: 'gift', color: colors.gold };
     case 'article_new':
       return { text: t('{p} yeni makale yayımladı: {t}', { p: String(p.paper ?? ''), t: String(p.title ?? '') }), icon: 'newspaper', color: colors.money };
     case 'article_comment':

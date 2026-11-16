@@ -37,6 +37,7 @@ type ContentReport = {
   body: string | null;
   reasons: string[] | null;
 };
+type Feedback = { id: number; kind: 'bug' | 'idea' | 'other'; body: string; app_info: string | null; at: string; nickname: string | null };
 type PlayerFile = {
   nickname: string;
   role: string;
@@ -60,6 +61,7 @@ const actionNames: Record<string, string> = {
   delete_message: 'mesaj sildi',
   dismiss_report: 'şikayeti kapattı',
   delete_dm: 'özel mesaj sildi',
+  account_deleted: 'hesabını sildi (oyuncu)',
   delete_article: 'makale sildi',
   delete_comment: 'yorum sildi',
   dismiss_content_report: 'yazı şikayetini kapattı',
@@ -85,12 +87,13 @@ export default function Yonetim() {
   const [data, setData] = useState<Overview | null>(null);
   const [dmReports, setDmReports] = useState<DmReport[]>([]);
   const [contentReports, setContentReports] = useState<ContentReport[]>([]);
+  const [feedback, setFeedback] = useState<Feedback[]>([]);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<ToastMsg | null>(null);
   const clearToast = useCallback(() => setToast(null), []);
 
   const load = useCallback(async () => {
-    const [{ data: d, error }, dm, cr] = await Promise.all([supabase.rpc('mod_overview'), supabase.rpc('mod_dm_reports'), supabase.rpc('mod_content_reports')]);
+    const [{ data: d, error }, dm, cr, fb] = await Promise.all([supabase.rpc('mod_overview'), supabase.rpc('mod_dm_reports'), supabase.rpc('mod_content_reports'), supabase.rpc('mod_feedback')]);
     if (error) {
       setToast({ id: Date.now(), text: errorText(error), tone: 'error' });
       return;
@@ -98,6 +101,7 @@ export default function Yonetim() {
     setData(d as Overview);
     setDmReports((dm.data as DmReport[] | null) ?? []);
     setContentReports((cr.data as ContentReport[] | null) ?? []);
+    setFeedback((fb.data as Feedback[] | null) ?? []);
   }, []);
 
   useFocusEffect(
@@ -150,7 +154,7 @@ export default function Yonetim() {
         {!data ? (
           <ActivityIndicator color={colors.enemy} />
         ) : tab === 'genel' ? (
-          <General data={data} dmReports={dmReports} contentReports={contentReports} busy={busy} run={run} />
+          <General data={data} dmReports={dmReports} contentReports={contentReports} feedback={feedback} busy={busy} run={run} />
         ) : tab === 'oyuncu' ? (
           <PlayerTab admin={admin} busy={busy} run={run} notify={(t, tone) => setToast({ id: Date.now(), text: t, tone })} />
         ) : (
@@ -164,7 +168,7 @@ export default function Yonetim() {
 
 type Run = (fn: string, args: Record<string, unknown>, ok: string) => Promise<boolean>;
 
-function General({ data, dmReports, contentReports, busy, run }: { data: Overview; dmReports: DmReport[]; contentReports: ContentReport[]; busy: boolean; run: Run }) {
+function General({ data, dmReports, contentReports, feedback, busy, run }: { data: Overview; dmReports: DmReport[]; contentReports: ContentReport[]; feedback: Feedback[]; busy: boolean; run: Run }) {
   const s = data.stats;
   return (
     <View style={styles.cols}>
@@ -266,6 +270,23 @@ function General({ data, dmReports, contentReports, busy, run }: { data: Overvie
                 ) : null}
                 <GameButton tone="xp" label="Sorun yok" onPress={() => run('mod_resolve_content_report', { p_report: r.report_id, p_delete: false }, 'Şikayet kapatıldı')} disabled={busy} />
               </View>
+            </View>
+          ))}
+        </Panel>
+        <Panel>
+          <PanelTitle>Geri bildirimler</PanelTitle>
+          {feedback.length === 0 ? <Text style={styles.small}>Okunmamış geri bildirim yok.</Text> : null}
+          {feedback.map((f) => (
+            <View key={f.id} style={styles.card}>
+              <Text style={styles.bold}>
+                {f.kind === 'bug' ? '🐞 Hata' : f.kind === 'idea' ? '💡 Öneri' : '💬 Diğer'}{' '}
+                <Text style={styles.small}>
+                  · {f.nickname ?? 'silinmiş oyuncu'} · {dt(f.at)}
+                  {f.app_info ? ` · ${f.app_info}` : ''}
+                </Text>
+              </Text>
+              <Text style={styles.body}>{f.body}</Text>
+              <GameButton tone="xp" label="Okundu" onPress={() => run('mod_resolve_feedback', { p_id: f.id }, 'Geri bildirim kapatıldı')} disabled={busy} />
             </View>
           ))}
         </Panel>

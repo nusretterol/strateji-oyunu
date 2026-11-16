@@ -616,4 +616,20 @@ select (r->'ranks'->>'level')::int >= 1 as profil_sira, (r->'power'->>'per_10'):
   from (select public.player_profile('Nusret') r) x;
 select count(*) >= 10 as urunler_gorunur from public.store_products;
 reset role;
+-- 23) Kendi fabrikasında çalışan sahip, sahip payının yarısını alır
+reset role;
+insert into public.factories (owner_id, region_id, resource, name, level, wage_pct)
+  select p.id, p.region_id, rr.resource, 'Test Kendi', 1, 40
+  from public.players p join public.region_resources rr on rr.region_id = p.region_id and rr.reserve > 100
+  where p.nickname = 'Isci' order by rr.resource limit 1;
+update public.players set factory_id = (select id from public.factories where name = 'Test Kendi'), travel_to = null where nickname = 'Isci';
+select private.admin_refill_energy('Isci');
+select (r->>'owner_units')::numeric * 2 between (r->>'units')::numeric * 0.5 - (r->>'tax_units')::numeric - 0.05
+                                         and (r->>'units')::numeric * 0.6 - (r->>'tax_units')::numeric + 0.05 as sahip_payi_yarim
+  from (select private.do_work((select id from public.players where nickname = 'Isci'), 10, false) r) x \gset kf_
+\if :kf_sahip_payi_yarim
+\else
+  \echo 'HATA: kendi fabrikasında sahip payı yarıya inmedi'
+  select 1/0;
+\endif
 \echo 'TESTLER TAMAM'

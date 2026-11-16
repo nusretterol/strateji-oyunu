@@ -192,7 +192,7 @@ function MyTab({ eco, busy, act }: { eco: Economy; busy: boolean; act: Act }) {
   const [wage, setWage] = useState(Math.min(50, maxWage));
   if (!player) return null;
 
-  const buildMoney = config.factory_build_money ?? 250000;
+  const buildMoney = config.factory_build_money ?? 500000;
   const buildGold = config.factory_build_gold ?? 10;
   const defaultName = resource ? `${player.nickname} ${resourceNames[resource]}` : '';
   const finalName = (name.trim() || defaultName).slice(0, 30);
@@ -238,6 +238,9 @@ function MyTab({ eco, busy, act }: { eco: Economy; busy: boolean; act: Act }) {
         </View>
         <Text style={styles.small}>
           {t('Kalan %{a} sana kalır, %{b} devlete gider. Yüksek maaş daha çok işçi çeker.', { a: maxWage - wage, b: eco.tax_pct })}
+        </Text>
+        <Text style={[styles.small, { color: colors.gold }]}>
+          {t('Kendi fabrikanda çalışırsan sahip payının yarısı yanar. Fabrikadan asıl kazanç işçi çalıştırmaktan gelir.')}
         </Text>
         <GameButton
           tone="gold"
@@ -294,8 +297,8 @@ function OwnFactory({
 }) {
   const { player, config } = useGame();
   const [wage, setWage] = useState(f.wage_pct);
-  const upMoney = (config.factory_upgrade_money ?? 100000) * f.level * f.level;
-  const upGold = (config.factory_upgrade_gold ?? 5) * f.level;
+  const upMoney = (config.factory_upgrade_money ?? 10000) * f.level * f.level;
+  const upGold = (config.factory_upgrade_gold ?? 1) * f.level;
   const canUpgrade = !!player && player.money >= upMoney && player.gold >= upGold;
   return (
     <Panel style={[styles.factory, employed && { borderColor: colors.friend }]}>
@@ -308,7 +311,9 @@ function OwnFactory({
           {t('{r} · {g} · Sv {l} · {w} işçi', { r: resourceNames[f.resource], g: f.region, l: f.level, w: f.workers })}
         </Text>
         {employed ? (
-          <Text style={{ color: colors.friend, fontSize: 11, fontWeight: '800' }}>{t('Burada çalışıyorsun')}</Text>
+          <Text style={{ color: colors.friend, fontSize: 11, fontWeight: '800' }}>
+            {t('Burada çalışıyorsun')} · <Text style={{ color: colors.gold }}>{t('sahip payının %{p} kadarı sana kalır', { p: Math.round((config.own_factory_owner_share ?? 0.5) * 100) })}</Text>
+          </Text>
         ) : here ? (
           <Pressable
             accessibilityRole="button"

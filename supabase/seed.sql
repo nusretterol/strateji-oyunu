@@ -20,7 +20,7 @@ insert into public.game_config (key, value, note) values
   ('work_endurance_bonus', 0.005, 'dayanıklılık puanı başına üretim artışı'),
   ('work_exp_full', 100000, 'tam tecrübe bonusu için harcanan enerji'),
   ('work_exp_bonus_max', 0.5, 'tecrübe bonusu tavanı'),
-  ('factory_build_money', 100000, 'fabrika kurma parası'),
+  ('factory_build_money', 500000, 'fabrika kurma parası'),
   ('factory_build_gold', 10, 'fabrika kurma altını'),
   ('factory_upgrade_money', 10000, 'yükseltme parası = katsayı × seviye²'),
   ('factory_upgrade_gold', 1, 'yükseltme altını = katsayı × seviye'),

@@ -43,3 +43,7 @@ example
 /android
 
 .env
+
+# Firebase hizmet hesabı anahtarı (gizli; yalnız expo.dev'e yüklenir)
+*firebase-adminsdk*.json
+*service-account*.json

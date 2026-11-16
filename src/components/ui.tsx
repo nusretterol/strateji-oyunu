@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, t
 
 import { t } from '@/i18n';
 
+import { playSound } from '@/lib/sound';
 import { colors, radius, touch } from '@/theme';
 
 type Tone = 'friend' | 'enemy' | 'gold' | 'xp';
@@ -33,7 +34,10 @@ export function GameButton({
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}
-      onPress={onPress}
+      onPress={() => {
+        playSound('tap');
+        onPress?.();
+      }}
       style={({ pressed }) => [
         styles.button,
         {

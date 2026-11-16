@@ -110,7 +110,7 @@ export default function Savas() {
     }
     const res = r as { damage: number; xp: number; gold: number };
     const gold = Number(res.gold) > 0 ? ` · +${formatGold(res.gold)} ${t('altın')}` : '';
-    setToast({ id: Date.now(), text: t('{d} hasar · +{x} XP', { d: formatGold(res.damage), x: res.xp }) + gold, tone: 'reward' });
+    setToast({ id: Date.now(), text: t('{d} hasar · +{x} XP', { d: formatGold(res.damage), x: res.xp }) + gold, tone: 'reward', sound: 'hit' });
     await Promise.all([load(), refresh(), loadTop(war.id)]);
   }
 

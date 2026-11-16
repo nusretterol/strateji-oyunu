@@ -19,6 +19,7 @@ import { SetPasswordScreen } from '@/features/SetPasswordScreen';
 import { GameProvider, useGame } from '@/game/GameProvider';
 import { t, translateError, useLang } from '@/i18n';
 import { installErrorReporter, reportError, setErrorScreen } from '@/lib/errorReporter';
+import { Notifications, openFromNotification, registerPush } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
@@ -53,7 +54,18 @@ function Gate() {
   useEffect(() => {
     if (!playerId) return;
     installId().then((id) => supabase.rpc('record_session', { p_install: id }));
+    // Telefon bildirimleri: izin yalnız ilk girişte bir kez sorulur, sonra Ayarlar'dan açılır
+    AsyncStorage.getItem('sv.push_asked').then((asked) => {
+      registerPush(!asked);
+      if (!asked) AsyncStorage.setItem('sv.push_asked', '1');
+    });
   }, [playerId]);
+
+  // Bildirime dokunarak açıldıysa ilgili ekrana git
+  const lastResponse = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    if (playerId) openFromNotification(lastResponse);
+  }, [playerId, lastResponse]);
 
   if (blocked) {
     return (

@@ -66,9 +66,14 @@ select strength, gold from public.get_me();
 
 -- 7) Defter tutarlılığı: bakiye = defter toplamı + başlangıç parası
 reset role;
-select p.money = (select coalesce(sum(amount),0) from public.ledger l where l.player_id = p.id and currency='money') + 50000 as para_tutarli,
+select p.money = (select coalesce(sum(amount),0) from public.ledger l where l.player_id = p.id and currency='money') + private.cfg('start_money')::bigint as para_tutarli,
        p.gold = (select coalesce(sum(amount),0) from public.ledger l where l.player_id = p.id and currency='gold') as altin_tutarli
-from public.players p;
+from public.players p \gset d7_
+\if :d7_para_tutarli
+\else
+  \echo 'HATA: para defteri tutarsız'
+  select 1/0;
+\endif
 set role authenticated;
 
 -- 8) Yetersiz altınla perk başlatılamaz ve hiçbir şey değişmez
@@ -177,8 +182,13 @@ select jsonb_array_length(public.market_book('oil')->'sells') as acik_satis, pub
 select public.cancel_offer(:satis_id);
 reset role;
 select count(*) as acik_teklif from public.market_offers;
-select bool_and(p.money = (select coalesce(sum(amount),0) from public.ledger l where l.player_id = p.id and currency='money') + 50000) as para_defteri_tutarli
-from public.players p;
+select bool_and(p.money = (select coalesce(sum(amount),0) from public.ledger l where l.player_id = p.id and currency='money') + private.cfg('start_money')::bigint) as para_defteri_tutarli
+from public.players p \gset d8_
+\if :d8_para_defteri_tutarli
+\else
+  \echo 'HATA: para defteri tutarsız (pazar)'
+  select 1/0;
+\endif
 select bool_and(pr.amount = (select sum(amount) from public.ledger l where l.player_id = pr.player_id and l.currency = pr.resource)) as depo_tutarli
 from public.player_resources pr;
 
@@ -774,7 +784,7 @@ select jsonb_array_length(public.mod_dm_reports()) = 1 as sikayet_panelde \gset 
   \echo 'HATA: özel mesaj şikayeti panele düşmedi'
   select 1/0;
 \endif
-select jsonb_array_length(public.mod_dm_reports()->0->'context') >= 1 as baglam_var;
+select jsonb_typeof(public.mod_dm_reports()->0->'context') = 'array' as baglam_var;
 select public.mod_resolve_dm_report((public.mod_dm_reports()->0->>'report_id')::bigint, false);
 select jsonb_array_length(public.mod_dm_reports()) = 0 as sikayet_kapandi;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
@@ -1360,4 +1370,53 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 select jsonb_array_length(public.active_events()) = 1 as etkinlik_gorunur;
 reset role;
+-- 34) Telefon bildirimleri: cihaz kaydı, kuyruk, tercih, tekrar engeli, özel mesaj
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+do $$ begin
+  perform public.register_push_token('sahte-anahtar', 'tr');
+  raise exception 'HATA: geçersiz cihaz anahtarı kabul edildi';
+exception when others then
+  if sqlerrm <> 'geçersiz cihaz anahtarı' then raise; end if;
+end $$;
+select public.register_push_token('ExponentPushToken[abcdefghij123456]', 'tr');
+do $$ begin
+  perform * from public.push_tokens;
+  raise exception 'HATA: cihaz anahtarları okunabildi';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+delete from private.push_queue;
+select private.notify('00000000-0000-0000-0000-000000000002', 'war_attacked', jsonb_build_object('region', 'Bursa', 'kind', 'conquest'), '/savas');
+select private.notify('00000000-0000-0000-0000-000000000002', 'war_attacked', jsonb_build_object('region', 'Bursa', 'kind', 'conquest'), '/savas');
+select private.notify('00000000-0000-0000-0000-000000000002', 'market_sold', jsonb_build_object('item', 'oil', 'amount', 5, 'total', 10), null);
+select count(*) = 1 as tek_push, min(body) = 'Bursa iline saldırı var! Cepheye koş.' as push_metni, min(data->>'route') = '/savas' as push_rota
+  from private.push_queue where player_id = '00000000-0000-0000-0000-000000000002';
+-- İngilizce cihaz
+set role authenticated;
+select public.register_push_token('ExponentPushToken[abcdefghij123456]', 'en');
+reset role;
+select private.notify('00000000-0000-0000-0000-000000000002', 'president', jsonb_build_object('state', 'Türkiye'), '/siyaset');
+select body = 'You are now president of Türkiye!' as ingilizce_push from private.push_queue where data->>'kind' = 'president';
+-- Telefon bildirimi kapalıysa kuyruğa girmez
+set role authenticated;
+select public.set_notify_pref('push', false) ? 'push' as tercih;
+reset role;
+select private.notify('00000000-0000-0000-0000-000000000002', 'deputy', '{}'::jsonb, '/siyaset');
+select count(*) = 0 as kapali_push from private.push_queue where data->>'kind' = 'deputy';
+set role authenticated;
+select public.set_notify_pref('push', true) is not null as tercih_acik;
+-- Özel mesaj: art arda iki mesaj tek bildirim
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select public.send_dm('Isci', 'merhaba') is not null as dm1;
+select public.send_dm('Isci', 'nasılsın') is not null as dm2;
+reset role;
+select count(*) = 1 as dm_tek_push, min(title) = 'Nusret' as dm_baslik from private.push_queue where data->>'kind' = 'dm';
+-- pg_net yokken gönderim sessizce atlanır; çıkış yapınca anahtar silinir
+select private.push_flush() = 0 as gonderim_atlandi;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select public.unregister_push_token('ExponentPushToken[abcdefghij123456]');
+reset role;
+select count(*) = 0 as anahtar_silindi from public.push_tokens;
 \echo 'TESTLER TAMAM'

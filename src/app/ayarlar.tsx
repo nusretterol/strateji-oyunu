@@ -13,13 +13,15 @@ import { passwordProblem } from '@/features/SetPasswordScreen';
 import { errorText, useGame } from '@/game/GameProvider';
 import { formatDuration, useNow } from '@/game/useNow';
 import { t } from '@/i18n';
+import { canAskPushAgain, registerPush, type PushStatus } from '@/lib/push';
+import { setSoundEnabled, useSoundEnabled } from '@/lib/sound';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
 // Gizlilik politikası ve hesap silme sayfası (Google Play'e de bu adres verilir)
 const LEGAL_URL = 'https://claude.ai/artifact/NJMhJjtEk69iyXBuGZQ9dq';
 
-type Category = 'market' | 'war' | 'politics' | 'press';
+type Category = 'market' | 'war' | 'politics' | 'press' | 'dm' | 'push';
 type Settings = {
   nickname: string;
   notify_prefs: Partial<Record<Category, boolean>>;
@@ -41,7 +43,23 @@ const categories: { key: Category; label: string; sub: string }[] = [
   { key: 'politics', label: 'Siyaset', sub: 'Kanun oylamaları, seçimler, antlaşmalar' },
   { key: 'market', label: 'Pazar', sub: 'Satılan ve alınan teklifler' },
   { key: 'press', label: 'Gazete', sub: 'Aboneliklerdeki yeni makaleler, yorumlar' },
+  { key: 'dm', label: 'Özel mesajlar', sub: 'Sana yazılan mesajlar telefonuna bildirim olarak gelir' },
 ];
+
+// Ayarlardaki aç/kapa satırı
+function SwitchRow({ on, label, sub, onPress }: { on: boolean; label: string; sub?: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label} onPress={onPress} style={styles.switchRow}>
+      <View style={[styles.switch, on && { backgroundColor: colors.friend, alignItems: 'flex-end' }]}>
+        <View style={styles.knob} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.bold}>{label}</Text>
+        {sub ? <Text style={styles.small}>{sub}</Text> : null}
+      </View>
+    </Pressable>
+  );
+}
 const feedbackKinds = [
   { key: 'bug', label: 'Hata' },
   { key: 'idea', label: 'Öneri' },
@@ -93,6 +111,26 @@ export default function Ayarlar() {
     setPw('');
     setPw2('');
     notify(t('Şifren güncellendi'), 'reward');
+  }
+
+  const soundOn = useSoundEnabled();
+  const [pushStatus, setPushStatus] = useState<PushStatus | null>(null);
+  useEffect(() => {
+    registerPush(false).then(setPushStatus);
+  }, []);
+
+  async function togglePush(on: boolean) {
+    if (on && pushStatus !== 'on') {
+      const st = await registerPush(true);
+      setPushStatus(st);
+      if (st === 'denied' && !(await canAskPushAgain())) {
+        notify(t('Bildirim izni kapalı. Telefon ayarlarından bu oyuna bildirim izni ver.'), 'error');
+        Linking.openSettings().catch(() => {});
+        return;
+      }
+      if (st === 'unavailable') return notify(t('Bu cihazda telefon bildirimi kullanılamıyor'), 'error');
+    }
+    togglePref('push', on);
   }
 
   async function togglePref(c: Category, on: boolean) {
@@ -183,27 +221,27 @@ export default function Ayarlar() {
 
               <Panel>
                 <PanelTitle>{t('Bildirimler')}</PanelTitle>
-                {categories.map((c) => {
-                  const on = data.notify_prefs[c.key] !== false;
-                  return (
-                    <Pressable
-                      key={c.key}
-                      accessibilityRole="switch"
-                      accessibilityState={{ checked: on }}
-                      accessibilityLabel={t(c.label)}
-                      onPress={() => togglePref(c.key, !on)}
-                      style={styles.switchRow}>
-                      <View style={[styles.switch, on && { backgroundColor: colors.friend, alignItems: 'flex-end' }]}>
-                        <View style={styles.knob} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.bold}>{t(c.label)}</Text>
-                        <Text style={styles.small}>{t(c.sub)}</Text>
-                      </View>
-                    </Pressable>
-                  );
-                })}
+                <SwitchRow
+                  on={data.notify_prefs.push !== false && pushStatus === 'on'}
+                  label={t('Telefon bildirimleri')}
+                  sub={
+                    pushStatus === 'denied'
+                      ? t('Bildirim izni verilmedi. Açmak için dokun.')
+                      : pushStatus === 'unavailable'
+                        ? t('Bu cihazda telefon bildirimi kullanılamıyor')
+                        : t('Oyun kapalıyken saldırı, oylama ve mesajlar telefonuna gelir')
+                  }
+                  onPress={() => togglePush(!(data.notify_prefs.push !== false && pushStatus === 'on'))}
+                />
+                {categories.map((c) => (
+                  <SwitchRow key={c.key} on={data.notify_prefs[c.key] !== false} label={t(c.label)} sub={t(c.sub)} onPress={() => togglePref(c.key, data.notify_prefs[c.key] === false)} />
+                ))}
                 <Text style={styles.small}>{t('Ödül bildirimleri her zaman gelir.')}</Text>
+              </Panel>
+
+              <Panel>
+                <PanelTitle>{t('Ses')}</PanelTitle>
+                <SwitchRow on={soundOn} label={t('Oyun sesleri')} sub={t('Buton, savaş ve ödül sesleri. Telefon sessizdeyse çalmaz.')} onPress={() => setSoundEnabled(!soundOn)} />
               </Panel>
 
               {news.length ? (

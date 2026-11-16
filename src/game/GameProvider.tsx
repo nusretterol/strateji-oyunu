@@ -1,9 +1,11 @@
 import type { Session } from '@supabase/supabase-js';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { PerkTraining, Player, Region } from '@/game/types';
 import { t, translateError } from '@/i18n';
 import { supabase } from '@/lib/supabase';
+import { unregisterPush } from '@/lib/push';
+import { playSound } from '@/lib/sound';
 
 type GameState = {
   ready: boolean;
@@ -37,6 +39,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [player, setPlayer] = useState<Player | null>(null);
+  const lastLevel = useRef(0);
   const [perk, setPerk] = useState<PerkTraining | null>(null);
   const [region, setRegion] = useState<Region | null>(null);
   const [config, setConfig] = useState<Record<string, number>>({});
@@ -63,6 +66,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
       return;
     }
     const me = data as Player;
+    // Seviye atlayınca fanfar
+    if (lastLevel.current && me && me.level > lastLevel.current) playSound('levelup');
+    lastLevel.current = me?.level ?? 0;
     setPlayer(me);
     const [{ data: t }, { data: r }] = await Promise.all([
       supabase.from('perk_training').select('perk,target_level,paid_with,started_at,ends_at').maybeSingle(),
@@ -107,6 +113,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const signOut = useCallback(async () => {
+    await unregisterPush().catch(() => {});
     await supabase.auth.signOut();
   }, []);
 

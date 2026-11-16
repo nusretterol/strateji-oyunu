@@ -2,14 +2,17 @@ import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
 
+import { playSound, type SoundName } from '@/lib/sound';
 import { colors } from '@/theme';
 
-export type ToastMsg = { id: number; text: string; tone: 'reward' | 'error' };
+// sound verilmezse ödülde altın sesi, hatada uyarı sesi çalar
+export type ToastMsg = { id: number; text: string; tone: 'reward' | 'error'; sound?: SoundName };
 
 // Ödül ve hata bildirimi. Ödül anları oyuncuya hemen geri bildirim vermeli.
 export function Toast({ msg, onDone }: { msg: ToastMsg | null; onDone: () => void }) {
   useEffect(() => {
     if (!msg) return;
+    playSound(msg.sound ?? (msg.tone === 'reward' ? 'reward' : 'error'));
     const id = setTimeout(onDone, 2200);
     return () => clearTimeout(id);
   }, [msg, onDone]);

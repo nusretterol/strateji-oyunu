@@ -111,6 +111,7 @@ export default function AnaUs() {
       id: Date.now(),
       text: `${t('{d} hasar · +{x} XP', { d: formatGold(r.damage), x: r.xp })}${Number(r.gold) > 0 ? ` · +${formatGold(r.gold)} ${t('altın')}` : ''}`,
       tone: 'reward',
+      sound: 'hit',
     });
     await Promise.all([refresh(), loadHome(), loadQuests()]);
   }

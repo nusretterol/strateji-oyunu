@@ -1818,4 +1818,56 @@ select bool_and(amount = floor(amount)) as bagis_altini_tam from public.state_do
 update public.players set auto_work = true, premium_until = now() + interval '1 day', energy = 100, energy_updated_at = now(), travel_to = null where id = :'okur2';
 select private.run_auto_work() >= 0 as oto_calisti;
 select auto_work_at is not null as oto_durum_kaydedildi from public.players where id = :'okur2';
+-- 40) Fabrika yükseltmesi süreli; hızlı al / sat
+reset role;
+update public.players set money = 10000000, gold = 1000 where id = :'okur2';
+insert into public.factories (owner_id, region_id, resource, name, level, wage_pct)
+  values (:'okur2', :bursa, :'yen_kaynak', 'Test Yükseltme', 3, 50) returning id as yuk_f \gset
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'okur2', false);
+select public.upgrade_factory(:yuk_f) = 4 as yukseltme_basladi;
+reset role;
+select level = 3 and upgrade_until between now() + interval '29 minutes' and now() + interval '31 minutes' as seviye_bekliyor from public.factories where id = :yuk_f;
+set role authenticated;
+do $$ begin
+  perform public.upgrade_factory((select id from public.factories where name = 'Test Yükseltme'));
+  raise exception 'HATA_KONTROL';
+exception when others then
+  if sqlerrm = 'HATA_KONTROL' or sqlerrm <> 'fabrika zaten yükseltiliyor' then raise; end if;
+end $$;
+reset role;
+update public.factories set upgrade_until = now() - interval '1 second' where id = :yuk_f;
+select private.finish_factory_upgrades() >= 1 as yukseltme_bitti;
+select level = 4 and upgrade_until is null as seviye_geldi from public.factories where id = :yuk_f;
+select exists (select 1 from public.notifications where player_id = :'okur2' and kind = 'factory_upgraded') as yukseltme_bildirimi;
+update public.factories set level = (select value from public.game_config where key = 'factory_max_level')::integer where id = :yuk_f;
+set role authenticated;
+do $$ begin
+  perform public.upgrade_factory((select id from public.factories where name = 'Test Yükseltme'));
+  raise exception 'HATA_KONTROL';
+exception when others then
+  if sqlerrm = 'HATA_KONTROL' or sqlerrm <> 'fabrika maksimum seviyede' then raise; end if;
+end $$;
+-- Hızlı al: okur1'in iki satış teklifinden ucuzdan pahalıya alır, fiyat sınırı aşılmaz
+reset role;
+delete from public.market_offers where item = 'oil';
+select private.change_item(:'okur1', 'oil', 100, 'test');
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'okur1', false);
+select public.place_offer('sell', 'oil', 10, 5) > 0, public.place_offer('sell', 'oil', 10, 7) > 0, public.place_offer('sell', 'oil', 10, 50) > 0;
+select set_config('request.jwt.claim.sub', :'okur2', false);
+select (r->>'amount')::numeric = 15 and (r->>'total')::numeric = 85 as hizli_al from (select public.quick_trade('oil', 'buy', 15, 7) r) x;
+select (r->>'amount')::numeric = 5 as hizli_al_sinir from (select public.quick_trade('oil', 'buy', 100, 7) r) x;
+-- Hızlı sat: okur1'in alış teklifine satar
+select set_config('request.jwt.claim.sub', :'okur1', false);
+select public.place_offer('buy', 'oil', 8, 6) > 0;
+select set_config('request.jwt.claim.sub', :'okur2', false);
+select (r->>'amount')::numeric = 8 and (r->>'total')::numeric = 48 as hizli_sat from (select public.quick_trade('oil', 'sell', 50, 6) r) x;
+do $$ begin
+  perform public.quick_trade('oil', 'sell', 5, 6);
+  raise exception 'HATA_KONTROL';
+exception when others then
+  if sqlerrm = 'HATA_KONTROL' or sqlerrm not like 'bu fiyattan%' then raise; end if;
+end $$;
+reset role;
 \echo 'TESTLER TAMAM'

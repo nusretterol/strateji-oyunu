@@ -103,6 +103,8 @@ export function notificationText(n: Item): { text: string; icon: keyof typeof Io
       return { text: t('{a} ordusunda yeni rütben: {r}', { a: String(p.army ?? ''), r: t(['', 'Er', 'Çavuş', 'Teğmen', 'Yüzbaşı', 'Albay'][Number(p.rank)] ?? '') }), icon: 'star', color: colors.xp };
     case 'auction_outbid':
       return { text: t('Açık artırmada teklifin geçildi; paran iade edildi. Yeni teklif: {b}', { b: formatGold(p.bid) }), icon: 'hammer', color: colors.enemy };
+    case 'factory_upgraded':
+      return { text: t('{f} {l}. seviyeye çıktı', { f: String(p.factory ?? ''), l: String(p.level ?? '') }), icon: 'construct', color: colors.gold };
     case 'auction_won':
       return {
         text: t('Açık artırmayı kazandın: {l}', {

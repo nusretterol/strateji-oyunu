@@ -13,6 +13,7 @@ import { AuctionsTab } from '@/features/AuctionsTab';
 import { MarketTab } from '@/features/MarketTab';
 import { StateMarketTab } from '@/features/StateMarketTab';
 import { StoragePanel } from '@/features/StoragePanel';
+import { formatDuration, useNow } from '@/game/useNow';
 import { t, trName } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors, radius } from '@/theme';
@@ -311,6 +312,18 @@ function OwnFactory({
   const upMoney = (config.factory_upgrade_money ?? 10000) * f.level * f.level;
   const upGold = (config.factory_upgrade_gold ?? 1) * f.level;
   const canUpgrade = !!player && player.money >= upMoney && player.gold >= upGold;
+  const now = useNow();
+  const maxed = f.level >= (config.factory_max_level ?? 100);
+  // Yükseltme süresi: mevcut seviye × süre, üst sınırlı; yeni seviye süre dolunca gelir
+  const upMs = Math.min(config.factory_upgrade_sec_max ?? 86400, (config.factory_upgrade_sec_per_level ?? 600) * f.level) * 1000;
+  const upLeft = f.upgrade_until ? new Date(f.upgrade_until).getTime() - now : null;
+  const upLabel = maxed
+    ? t('Fabrika maksimum seviyede')
+    : upLeft !== null
+      ? upLeft > 0
+        ? t('Sv {l} yükseltiliyor · {t}', { l: f.level + 1, t: formatDuration(upLeft) })
+        : t('Yükseltme tamamlanıyor…')
+      : t('Sv {l} · {m} + {g} altın · {d}', { l: f.level + 1, m: formatAmount(upMoney), g: formatGoldInt(upGold), d: formatDuration(upMs) });
   return (
     <Panel style={[styles.factory, employed && { borderColor: colors.friend }]}>
       <View style={[styles.resDot, { backgroundColor: resourceColors[f.resource] }]} />
@@ -348,9 +361,13 @@ function OwnFactory({
       ) : (
         <GameButton
           tone="gold"
-          label={t('Sv {l} · {m} + {g} altın', { l: f.level + 1, m: formatAmount(upMoney), g: formatGoldInt(upGold) })}
-          onPress={() => act('upgrade_factory', { p_factory: f.id }, (lv) => t('{f} {l}. seviyeye çıktı', { f: f.name, l: String(lv) }))}
-          disabled={busy || !canUpgrade}
+          label={upLabel}
+          onPress={() =>
+            act('upgrade_factory', { p_factory: f.id }, (lv) =>
+              t('{f} yükseltmesi başladı · {l}. seviye {t} sonra hazır', { f: f.name, l: String(lv), t: formatDuration(upMs) }),
+            )
+          }
+          disabled={busy || maxed || upLeft !== null || !canUpgrade}
         />
       )}
     </Panel>

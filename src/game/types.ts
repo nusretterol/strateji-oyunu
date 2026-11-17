@@ -84,7 +84,16 @@ export type FactoryRow = {
   per10_units: number;
   per10_wage: number; // altın madeninde altın, diğerlerinde para
 };
-export type MyFactory = { id: number; name: string; resource: ResourceKey; level: number; wage_pct: number; region: string; workers: number };
+export type MyFactory = {
+  id: number;
+  name: string;
+  resource: ResourceKey;
+  level: number;
+  wage_pct: number;
+  region: string;
+  workers: number;
+  upgrade_until?: string | null;
+};
 export type Economy = {
   region: { id: number; name: string };
   tax_pct: number;

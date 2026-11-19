@@ -7,10 +7,10 @@ revoke insert, update, delete on all tables in schema public from anon, authenti
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
 
--- 1) Karakter oluşturma: başlangıç bölgesi şartı
+-- 1) Karakter oluşturma: ülkenin herhangi bir ilinde başlanır; olmayan bölgede başlanamaz
 do $$ begin
-  perform public.create_player('Kenar', (select id from public.regions where name = 'Edirne'));
-  raise exception 'HATA: başlangıç olmayan bölgede karakter oluştu';
+  perform public.create_player('Kenar', -1);
+  raise exception 'HATA: olmayan bölgede karakter oluştu';
 exception when others then
   if sqlerrm like 'HATA:%' then raise; end if;
 end $$;

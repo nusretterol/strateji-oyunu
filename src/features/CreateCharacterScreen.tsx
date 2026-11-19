@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { GameButton } from '@/components/ui';
 import { Field } from '@/features/LoginScreen';
 import { passwordProblem } from '@/features/SetPasswordScreen';
 import { errorText, useGame } from '@/game/GameProvider';
 import type { Region } from '@/game/types';
-import { t } from '@/i18n';
+import { t, trName } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
@@ -20,9 +20,14 @@ const blurbs: Record<string, string> = {
   Trabzon: 'Küçük · hızlı yükseliş',
 };
 
+type StartRegion = Region & { country: string; dev_score: number | null };
+
 export function CreateCharacterScreen() {
   const { refresh, signOut } = useGame();
-  const [regions, setRegions] = useState<Region[]>([]);
+  const [regions, setRegions] = useState<StartRegion[]>([]);
+  // Önce ülke (milliyet), sonra o ülkeden şehir
+  const [country, setCountry] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<number | null>(null);
   const [nickname, setNickname] = useState('');
   const [password, setPassword] = useState('');
@@ -34,11 +39,36 @@ export function CreateCharacterScreen() {
   useEffect(() => {
     supabase
       .from('regions')
-      .select('id,name,is_starter,health_index,education_index')
-      .eq('is_starter', true)
-      .order('id')
-      .then(({ data }) => setRegions((data as Region[]) ?? []));
+      .select('id,name,country,is_starter,health_index,education_index,dev_score')
+      .order('name')
+      .then(({ data }) => setRegions((data as StartRegion[]) ?? []));
   }, []);
+
+  // Ülkeler: Türkiye önce, sonra il sayısına göre
+  const countries = useMemo(() => {
+    const m = new Map<string, { name: string; count: number; starters: string[] }>();
+    for (const r of regions) {
+      const c = m.get(r.country) ?? { name: r.country, count: 0, starters: [] };
+      c.count += 1;
+      if (r.is_starter) c.starters.push(r.name);
+      m.set(r.country, c);
+    }
+    return [...m.values()].sort((a, b) => (a.name === 'Türkiye' ? -1 : b.name === 'Türkiye' ? 1 : b.count - a.count));
+  }, [regions]);
+
+  // Seçilen ülkenin illeri: önerilenler önce, sonra alfabetik; arama kutusuyla süzülür
+  const cities = useMemo(() => {
+    const q = search.trim().toLocaleLowerCase('tr');
+    return regions
+      .filter((r) => r.country === country && (!q || r.name.toLocaleLowerCase('tr').includes(q)))
+      .sort((a, b) => Number(b.is_starter) - Number(a.is_starter) || a.name.localeCompare(b.name, 'tr'));
+  }, [regions, country, search]);
+
+  function pickCountry(c: string | null) {
+    setCountry(c);
+    setSearch('');
+    setSelected(null);
+  }
 
   async function create() {
     setError(null);
@@ -52,8 +82,12 @@ export function CreateCharacterScreen() {
       setError(pw);
       return;
     }
+    if (!country) {
+      setError(t('Önce ülkeni seç.'));
+      return;
+    }
     if (!selected) {
-      setError(t('Bir vatan seç.'));
+      setError(t('Bir şehir seç.'));
       return;
     }
     setBusy(true);
@@ -95,7 +129,7 @@ export function CreateCharacterScreen() {
         <Field label={t('Davet kodu (isteğe bağlı)')} value={invite} onChange={setInvite} />
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <GameButton
-          label={busy ? t('Oluşturuluyor…') : chosen ? t('{r} ile başla', { r: chosen.name }) : t('Vatan seç')}
+          label={busy ? t('Oluşturuluyor…') : chosen ? t('{r} ile başla', { r: chosen.name }) : country ? t('Şehir seç') : t('Ülke seç')}
           onPress={create}
           disabled={busy || !selected}
         />
@@ -103,24 +137,62 @@ export function CreateCharacterScreen() {
           <Text style={{ color: colors.faint, fontSize: 12 }}>{t('Farklı e-postayla gir')}</Text>
         </Pressable>
       </ScrollView>
-      <View style={styles.grid}>
-        {regions.map((r) => {
-          const on = r.id === selected;
-          return (
-            <Pressable
-              key={r.id}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: on }}
-              onPress={() => setSelected(r.id)}
-              style={[styles.city, on && styles.cityOn]}>
-              <Text style={styles.cityName}>{r.name}</Text>
-              <Text style={styles.cityBlurb}>{blurbs[r.name] ? t(blurbs[r.name]) : ''}</Text>
-              <Text style={styles.cityMeta}>
-                {t('Sağlık {h} · Eğitim {e}', { h: r.health_index, e: r.education_index })}
-              </Text>
+      <View style={{ flex: 1, gap: 8 }}>
+        {country ? (
+          <View style={styles.head}>
+            <Pressable accessibilityRole="button" onPress={() => pickCountry(null)} hitSlop={6} style={styles.back}>
+              <Text style={styles.backText}>{t('‹ Ülkeler')}</Text>
             </Pressable>
-          );
-        })}
+            <Text style={styles.headTitle} numberOfLines={1}>
+              {t('{c} · şehrini seç', { c: t(country) })}
+            </Text>
+            <TextInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder={t('Ara')}
+              placeholderTextColor={colors.faint}
+              style={styles.search}
+              accessibilityLabel={t('Şehir ara')}
+            />
+          </View>
+        ) : (
+          <View style={styles.head}>
+            <Text style={styles.headTitle}>{t('Ülkeni seç')}</Text>
+            <Text style={styles.cityMeta}>{t('Milliyetin bu ülke olur; vatanını savunurken ek hasar verirsin.')}</Text>
+          </View>
+        )}
+        <ScrollView contentContainerStyle={styles.grid}>
+          {!country
+            ? countries.map((c) => (
+                <Pressable key={c.name} accessibilityRole="button" onPress={() => pickCountry(c.name)} style={styles.city}>
+                  <Text style={styles.cityName}>{t(c.name)}</Text>
+                  <Text style={styles.cityBlurb} numberOfLines={2}>
+                    {c.starters.length ? t('Önerilen: {s}', { s: c.starters.slice(0, 3).map(trName).join(', ') }) : ''}
+                  </Text>
+                  <Text style={styles.cityMeta}>{t('{n} il', { n: c.count })}</Text>
+                </Pressable>
+              ))
+            : cities.map((r) => {
+                const on = r.id === selected;
+                return (
+                  <Pressable
+                    key={r.id}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: on }}
+                    onPress={() => setSelected(r.id)}
+                    style={[styles.city, on && styles.cityOn]}>
+                    <Text style={styles.cityName} numberOfLines={1}>
+                      {trName(r.name)}
+                    </Text>
+                    <Text style={styles.cityBlurb} numberOfLines={2}>
+                      {blurbs[r.name] ? t(blurbs[r.name]) : r.is_starter ? t('Önerilen başlangıç şehri') : ''}
+                    </Text>
+                    <Text style={styles.cityMeta}>{t('Sağlık {h} · Eğitim {e}', { h: r.health_index, e: r.education_index })}</Text>
+                  </Pressable>
+                );
+              })}
+          {country && cities.length === 0 ? <Text style={styles.sub}>{t('Bu adla şehir yok.')}</Text> : null}
+        </ScrollView>
       </View>
     </View>
   );
@@ -144,7 +216,23 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   error: { color: colors.enemy, fontSize: 13, fontWeight: '600' },
-  grid: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignContent: 'center' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingBottom: 12 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
+  headTitle: { color: colors.text, fontSize: 18, fontWeight: '800', flexShrink: 1 },
+  back: { minHeight: 44, justifyContent: 'center', paddingRight: 4 },
+  backText: { color: colors.friend, fontSize: 14, fontWeight: '800' },
+  search: {
+    marginLeft: 'auto',
+    width: 160,
+    minHeight: 40,
+    borderRadius: 12,
+    backgroundColor: colors.panelAlt,
+    borderWidth: 1,
+    borderColor: colors.line,
+    color: colors.text,
+    paddingHorizontal: 10,
+    fontSize: 14,
+  },
   city: {
     width: '31%',
     minHeight: 110,

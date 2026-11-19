@@ -1173,7 +1173,7 @@ select public.mod_resolve_client_error((public.mod_client_errors()->0->>'id')::b
 select jsonb_array_length(public.mod_client_errors()) = 0 as hata_kapandi;
 reset role;
 -- Sezon sıfırlama: önce dünyayı biraz boz
-update public.regions set state_id = (select id from public.states where name = 'Yunanistan'), health_index = 11 where name = 'Edirne';
+update public.regions set state_id = (select id from public.states where name = 'Yunanistan'), health_index = 10 where name = 'Edirne';
 insert into public.states (name, gov_form, color) values ('Devrim Cumhuriyeti', 'presidential', '#123456');
 update public.players set premium_until = now() + interval '5 days', gold = 999 where nickname = 'Nusret';
 select count(*) as fabrika_once from public.factories where owner_id is not null \gset
@@ -1934,4 +1934,26 @@ select not exists (select 1 from private.tour_players(private.week_tr(), 'work',
 update public.game_config set value = 0 where key = 'bots_enabled';
 select private.run_bots() = 0 as botlar_durdurulabilir;
 update public.game_config set value = 1 where key = 'bots_enabled';
+-- 42) İl endeksleri: üst sınır 10, savaşla ve aşınmayla düşüş, il sayfası
+reset role;
+select id as ankara_id from public.regions where name = 'Ankara' \gset
+update public.regions set health_index = 8, military_index = 7, development_index = 9, education_index = 4 where id = :ankara_id;
+select private.region_index_change(:ankara_id, 'health', 5, 'admin') = 10 as endeks_tavan_10;
+select private.region_index_change(:ankara_id, 'education', -9, 'admin') = 1 as endeks_taban_1;
+insert into public.wars (kind, region_id, attacker_state_id, defender_state_id, ends_at)
+  values ('attack', :ankara_id, (select id from public.states where name = 'Yunanistan'), (select state_id from public.regions where id = :ankara_id), now() + interval '1 hour')
+  returning id as test_war \gset
+update public.wars set finished_at = now(), winner = 'attacker' where id = :test_war;
+select health_index = 9 and military_index = 6 and development_index = 8 as savas_endeks_dusurdu from public.regions where id = :ankara_id;
+-- Aşınma: 14 günden eski yatırım
+update public.region_index_log set created_at = now() - interval '20 days' where region_id = :ankara_id;
+select private.run_index_decay() >= 1 as asinma_calisti;
+select health_index = 8 and military_index = 5 and development_index = 7 and education_index = 1 as asinma_dogru from public.regions where id = :ankara_id;
+select private.run_index_decay() >= 0;
+select health_index = 8 as asinma_14_gunde_bir from public.regions where id = :ankara_id;
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'okur1', false);
+select (public.region_profile(:ankara_id)->'indexes'->'health'->>'value')::int = 8
+   and jsonb_array_length(public.region_profile(:ankara_id)->'index_log') >= 3 as il_sayfasi;
+reset role;
 \echo 'TESTLER TAMAM'

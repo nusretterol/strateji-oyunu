@@ -1,0 +1,42 @@
+# Uygulama güncellemesi (preview kanalı, Android) ve web sürümü.
+# main dalına uygulama kodu gönderilince kendiliğinden çalışır; Actions sekmesinden elle de başlatılabilir.
+# Gerekli: depo ayarlarında EXPO_TOKEN adlı Actions sırrı (expo.dev → Account settings → Access tokens).
+name: Yayınla (güncelleme + web)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'assets/**'
+      - 'public/**'
+      - 'app.json'
+      - 'package.json'
+      - 'package-lock.json'
+  workflow_dispatch:
+
+concurrency:
+  group: yayinla
+  cancel-in-progress: true
+
+jobs:
+  yayinla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_PUBLIC_SUPABASE_URL: https://jqfumxrcvdaiprjvyifc.supabase.co
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_tlrgVIW5Sk6GA058okaO2A_j4_VtbIN
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Uygulama güncellemesi (preview, Android)
+        run: npx --yes eas-cli@latest update --channel preview --platform android --message "$(git log -1 --pretty=%s)" --non-interactive
+      - name: Web sürümü
+        run: |
+          npx expo export --platform web
+          npx --yes eas-cli@latest deploy --prod --non-interactive

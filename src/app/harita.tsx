@@ -272,6 +272,12 @@ export default function Harita() {
                   </Text>
                 </Pressable>
 
+                <Pressable
+                  accessibilityRole="link"
+                  onPress={() => router.navigate({ pathname: '/bolge/[id]', params: { id: String(info.id) } })}
+                  style={{ minHeight: 40, justifyContent: 'center' }}>
+                  <Text style={{ color: colors.gold, fontWeight: '800', fontSize: 13 }}>{t('İl sayfası ve detaylar ›')}</Text>
+                </Pressable>
                 <View style={styles.grid}>
                   <Index label={t('Sağlık')} v={info.indexes.health} />
                   <Index label={t('Eğitim')} v={info.indexes.education} />

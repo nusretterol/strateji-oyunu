@@ -8,6 +8,8 @@ import { ProgressBar } from '@/components/ui';
 import { FloatingDelta, useCountUp } from '@/components/Effects';
 import { formatAmount, formatGold, formatGoldInt } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
+import { shortDuration, useEnergyRegen } from '@/game/useEnergyRegen';
+import { useNow } from '@/game/useNow';
 import { t } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
@@ -19,7 +21,17 @@ export type Wallet = { energy: number; energyMax: number; money: number; gold: n
 export function TopBar({ title, subtitle, accent, wallet }: { title: string; subtitle: string; accent: string; wallet: Wallet }) {
   const { config, refresh, player } = useGame();
   const staff = player?.role === 'admin' || player?.role === 'moderator';
-  const missing = Math.max(0, wallet.energyMax - wallet.energy);
+  // Enerji 10 dakikada bir, bulunduğun ilin sağlık endeksine göre dolar. Çubuk bir sonraki dolumu
+  // sunucuya sormadan gösterir; doluma kalan ve tamamen dolma süresi çubuğun altında yazar.
+  const rate = useEnergyRegen();
+  const now = useNow(15000);
+  const since = player?.energy_updated_at ? now - new Date(player.energy_updated_at).getTime() : 0;
+  const ticks = rate ? Math.max(0, Math.floor(since / 600000)) : 0;
+  const energy = Math.max(wallet.energy, Math.min(wallet.energyMax, wallet.energy + ticks * (rate ?? 0)));
+  const missing = Math.max(0, wallet.energyMax - energy);
+  const nextTick = 600000 - (since % 600000);
+  const fullIn = rate && missing > 0 ? (Math.ceil(missing / rate) - 1) * 600000 + nextTick : 0;
+  const regenText = !rate ? '' : missing <= 0 ? t('Dolu · +{r}/10 dk', { r: rate }) : t('+{r}/10 dk · tam {t}', { r: rate, t: shortDuration(fullIn) });
   // Bakiye değişince sayarak artar/azalır, altında "+25.000" uçar
   const money = useCountUp(wallet.money);
   const gold = useCountUp(wallet.gold);
@@ -52,17 +64,22 @@ export function TopBar({ title, subtitle, accent, wallet }: { title: string; sub
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t('Enerji {a} / {b}. Altınla doldur', { a: wallet.energy, b: wallet.energyMax })}
+        accessibilityLabel={`${t('Enerji {a} / {b}. Altınla doldur', { a: energy, b: wallet.energyMax })} ${regenText}`}
         onPress={askRefill}
         style={styles.energy}>
-        <View style={{ width: 86, gap: 3 }}>
+        <View style={{ width: 112, gap: 2 }}>
           <View style={styles.row}>
             <Text style={styles.small}>{t('ENERJİ')}</Text>
             <Text style={[styles.small, { color: colors.text }]}>
-              {wallet.energy}/{wallet.energyMax}
+              {energy}/{wallet.energyMax}
             </Text>
           </View>
-          <ProgressBar value={wallet.energy / wallet.energyMax} color={colors.friend} height={6} />
+          <ProgressBar value={energy / wallet.energyMax} color={colors.friend} height={6} />
+          {regenText ? (
+            <Text style={styles.regen} numberOfLines={1}>
+              {regenText}
+            </Text>
+          ) : null}
         </View>
         <View style={[styles.plus, { backgroundColor: colors.gold }]}>
           <Text style={[styles.plusText, { color: '#2A1C00' }]}>+</Text>
@@ -148,6 +165,7 @@ const styles = StyleSheet.create({
   energy: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
   iconBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.panel, alignItems: 'center', justifyContent: 'center' },
   small: { color: colors.muted, fontSize: 10.5, fontWeight: '600' },
+  regen: { color: colors.friend, fontSize: 9.5, fontWeight: '700' },
   chip: {
     height: 34,
     borderRadius: 17,

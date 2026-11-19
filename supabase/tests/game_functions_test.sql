@@ -1485,8 +1485,33 @@ exception when others then
   if sqlerrm <> 'yalnız devlet lideri atama yapar' then raise; end if;
 end $$;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+-- Bakan milletvekili olmalı, vali o ilde ikamet etmeli
+do $$ begin
+  perform public.appoint_minister('economy', 'Okur1');
+  raise exception 'HATA: milletvekili olmayan bakan atandı';
+exception when others then
+  if sqlerrm <> 'bakanlar milletvekilleri arasından seçilir' then raise; end if;
+end $$;
+do $$ begin
+  perform public.appoint_governor((select id from public.regions where name = 'Bursa'), 'Okur2');
+  raise exception 'HATA: ilde oturmayan vali atandı';
+exception when others then
+  if sqlerrm not in ('vali o ilde ikamet eden biri olmalı', 'bu oyuncunun zaten bir görevi var') then raise; end if;
+end $$;
+reset role;
+select home_region_id as okur2_ev from public.players where id = :'okur2' \gset
+insert into public.parliament_seats (state_id, player_id) select state_id, :'okur1' from public.regions where name = 'İstanbul';
+update public.players set home_region_id = (select id from public.regions where name = 'Bursa') where id = :'okur2';
+set role authenticated;
+select jsonb_array_length(public.appointment_candidates('minister')) >= 1 as bakan_adaylari;
+select exists (select 1 from jsonb_array_elements(public.appointment_candidates('governor', (select id from public.regions where name = 'Bursa'))) x
+               where x->>'nickname' = 'Okur2') as vali_adaylari;
 select public.appoint_minister('economy', 'Okur1');
 select public.appoint_governor((select id from public.regions where name = 'Bursa'), 'Okur2');
+reset role;
+delete from public.parliament_seats where player_id = :'okur1';
+update public.players set home_region_id = :okur2_ev where id = :'okur2';
+set role authenticated;
 do $$ begin
   perform public.appoint_minister('foreign', 'Okur2');
   raise exception 'HATA: bir oyuncuya iki görev verildi';
@@ -1629,9 +1654,15 @@ reset role;
 select pg_temp.pass('independence', jsonb_build_object('region_id', (select id from public.regions where name = 'Bilecik'))) = 'passed' as bagimsizlik_kanunu;
 select state_id is null as bilecik_bagimsiz from public.regions where name = 'Bilecik';
 -- Ekonomi bakanı pazar vergisini, dışişleri bakanı sınırı oylamasız geçirir
+insert into public.parliament_seats (state_id, player_id)
+  select (select state_id from public.regions where name = 'İstanbul'), id from public.players where nickname in ('Okur1', 'Okur3')
+  on conflict do nothing;
 set role authenticated;
 select public.appoint_minister('economy', 'Okur1');
 select public.appoint_minister('foreign', 'Okur3');
+reset role;
+delete from public.parliament_seats where player_id in (select id from public.players where nickname in ('Okur1', 'Okur3'));
+set role authenticated;
 select set_config('request.jwt.claim.sub', :'okur1', false);
 select public.propose_law('market_tax', '{"pct": 5}') as bk1 \gset
 select set_config('request.jwt.claim.sub', (select id::text from public.players where nickname = 'Okur3'), false);
@@ -1759,8 +1790,13 @@ do $$ begin
 exception when others then
   if sqlerrm <> 'bu il bir özerkliğin parçası; vali özerkliğin merkezine atanır' then raise; end if;
 end $$;
+reset role;
+select home_region_id as okur4_ev from public.players where nickname = 'Okur4' \gset
+update public.players set home_region_id = :sakarya where nickname = 'Okur4';
+set role authenticated;
 select public.appoint_governor(:kocaeli, 'Okur4');
 reset role;
+update public.players set home_region_id = :okur4_ev where nickname = 'Okur4';
 select id as okur4 from public.players where nickname = 'Okur4' \gset
 delete from public.parliament_seats where player_id = :'okur4';
 update public.players set muted_until = null, banned_until = null where id = :'okur4';

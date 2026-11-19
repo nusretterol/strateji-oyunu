@@ -95,7 +95,8 @@ export function TopBar({ title, subtitle, accent, wallet }: { title: string; sub
       </Pressable>
       <NotificationBell />
       <ChatButton />
-      <View style={styles.chip}>
+      <View style={styles.chip} accessible accessibilityLabel={t('Para: {m}', { m: formatAmount(Math.round(wallet.money)) })}>
+        <Ionicons name="cash" size={18} color={colors.money} />
         <Text style={styles.chipText}>{formatAmount(Math.round(money))}</Text>
         <FloatingDelta value={wallet.money} format={(n) => formatAmount(Math.round(n))} color={colors.friend} />
       </View>

@@ -670,6 +670,7 @@ export const en: Record<string, string> = {
   "Para": "Money",
   "Para paketleri": "Money packs",
   "Para · {d} · {m}": "Money · {d} · {m}",
+  "Para: {m}": "Money: {m}",
   "Param kadar": "Max affordable",
   "Paran {n} adede yetiyor.": "You can afford {n}.",
   "Parlamenter sistem": "Parliamentary",

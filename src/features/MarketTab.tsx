@@ -1,8 +1,9 @@
+import { withMoney } from '@/components/Money';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { GameButton, Panel, PanelTitle } from '@/components/ui';
-import { formatGold } from '@/game/format';
+import { formatGold, formatMoneyFull } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { resourceColors } from '@/game/resourceColors';
 import { resourceNames, resourceUnits, type ResourceKey } from '@/game/types';
@@ -208,7 +209,7 @@ export function MarketTab({ notify }: { notify: Notify }) {
                   onPick={(v) => setTakeAmount(toInput(v))}
                 />
                 <Text style={styles.bold}>
-                  {picked.side === 'sell' ? t('Ödeyeceğin') : t('Alacağın')}: {full(takeTotal)} {t('para')}
+                  {picked.side === 'sell' ? t('Ödeyeceğin') : t('Alacağın')}: {withMoney(formatMoneyFull(takeTotal))}
                 </Text>
                 <View style={{ flexDirection: 'row', gap: 6 }}>
                   <GameButton
@@ -321,7 +322,7 @@ function OfferList({
           onPress={() => onPick(o)}
           style={[styles.offer, picked === o.id && { borderColor: colors.shop }, o.mine && { opacity: 0.5 }]}>
           <Text style={[styles.bold, { width: 86 }]} numberOfLines={1}>
-            {full(o.price)}
+            {withMoney(formatMoneyFull(o.price))}
           </Text>
           <Text style={[styles.muted, { flex: 1 }]} numberOfLines={1}>
             {full(o.amount)} {unit}

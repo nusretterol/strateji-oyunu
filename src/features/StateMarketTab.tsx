@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { SelectField } from '@/components/SelectField';
 import { GameButton, Loading, Panel, PanelTitle } from '@/components/ui';
-import { formatAmount, formatGold } from '@/game/format';
+import { formatAmount, formatGold, formatMoney } from '@/game/format';
 import { resourceColors } from '@/game/resourceColors';
 import { resourceNames, type ResourceKey } from '@/game/types';
 import { formatDuration, useNow } from '@/game/useNow';
@@ -96,7 +96,7 @@ export function StateMarketTab({ busy, act }: { busy: boolean; act: Act }) {
                   />
                   <GameButton
                     tone="gold"
-                    label={o.sanctioned ? t('Yaptırım') : t('Al · {m}', { m: formatAmount(Math.ceil(q * o.price)) })}
+                    label={o.sanctioned ? t('Yaptırım') : t('Al · {m}', { m: formatMoney(Math.ceil(q * o.price)) })}
                     disabled={busy || o.sanctioned || Number(budget.money ?? 0) < Math.ceil(q * o.price)}
                     onPress={() => run('state_market_buy', { p_offer: o.id, p_amount: q }, (d) => t('{a} {i} bütçeye alındı', { a: formatAmount((d as { amount: number }).amount), i: resourceNames[o.item] }))}
                   />

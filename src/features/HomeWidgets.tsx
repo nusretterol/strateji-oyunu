@@ -1,9 +1,10 @@
+import { withMoney } from '@/components/Money';
 import { router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import { GameButton, Panel, PanelTitle } from '@/components/ui';
 import { devColor } from '@/game/devScore';
-import { formatGold } from '@/game/format';
+import { formatGold, formatMoneyFull } from '@/game/format';
 import { resourceColors } from '@/game/resourceColors';
 import { resourceNames, type ResourceKey } from '@/game/types';
 import { formatDuration } from '@/game/useNow';
@@ -167,7 +168,7 @@ export function MarketCard({ market }: { market: HomeOverview['market'] }) {
         {market.map((m) => (
           <View key={m.item} style={styles.rowBetween}>
             <Text style={[styles.small, { color: resourceColors[m.item] }]}>{resourceNames[m.item]}</Text>
-            <Text style={styles.bold}>{m.price !== null ? formatGold(m.price) : '—'}</Text>
+            <Text style={styles.bold}>{m.price !== null ? withMoney(formatMoneyFull(m.price)) : '—'}</Text>
           </View>
         ))}
         <Text style={styles.tiny}>{t('En ucuz satış fiyatı (para)')}</Text>

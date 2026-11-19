@@ -1,3 +1,4 @@
+import { withMoney } from '@/components/Money';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -6,7 +7,7 @@ import { GameButton } from '@/components/ui';
 import { useAnnouncementsVisible } from '@/features/Announcements';
 import { useAwayVisible } from '@/features/AwayReport';
 import { useWelcomeVisible } from '@/features/Coach';
-import { formatAmount, formatGold, formatGoldInt } from '@/game/format';
+import { formatAmount, formatGold, formatGoldInt, formatMoney } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { t } from '@/i18n';
 import { playSound } from '@/lib/sound';
@@ -102,7 +103,7 @@ export function DailyCalendar() {
     const r = data as { day: number; money: number; gold: number; premium_days: number; chest: boolean };
     playSound(r.chest ? 'levelup' : 'reward');
     setBurst({ id: Date.now(), chest: r.chest });
-    const parts = [`+${formatAmount(r.money)} ${t('para')}`, `+${formatGoldInt(r.gold)} ${t('altın')}`];
+    const parts = [`+${formatMoney(r.money)}`, `+${formatGoldInt(r.gold)} ${t('altın')}`];
     if (r.premium_days > 0) parts.push(t('+{d} gün premium', { d: r.premium_days }));
     setResult(t('{n}. gün ödülü alındı', { n: r.day }) + ' · ' + parts.join(' · '));
     claimedListeners.forEach((l) => l());
@@ -146,7 +147,7 @@ export function DailyCalendar() {
                     {formatGoldInt(r.gold)} {t('altın')}
                   </Text>
                   <Text style={styles.sub} numberOfLines={1}>
-                    {r.premium_days > 0 ? t('+{d} gün premium', { d: r.premium_days }) : formatAmount(r.money)}
+                    {r.premium_days > 0 ? t('+{d} gün premium', { d: r.premium_days }) : withMoney(formatMoney(r.money), 12)}
                   </Text>
                 </View>
               );
@@ -155,14 +156,14 @@ export function DailyCalendar() {
           <Text style={styles.note}>
             {t('Gün atlarsan takvim sıfırlanmaz, kaldığın günden devam eder · 7, 14, 21 ve 30. gün sandık')}
           </Text>
-          {result ? <Text style={[styles.note, { color: colors.gold, fontWeight: '800' }]}>{result}</Text> : null}
+          {result ? <Text style={[styles.note, { color: colors.gold, fontWeight: '800' }]}>{withMoney(result)}</Text> : null}
           {error ? <Text style={[styles.note, { color: colors.enemy }]}>{error}</Text> : null}
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {!cal.claimed_today && today ? (
               <GameButton
                 tone="gold"
                 style={{ flex: 2 }}
-                label={busy ? '…' : t('Al · +{g} altın · +{m} para', { g: formatGoldInt(today.gold), m: formatAmount(today.money) })}
+                label={busy ? '…' : t('Al · +{g} altın · +{m} para', { g: formatGoldInt(today.gold), m: formatMoney(today.money) })}
                 onPress={claim}
                 disabled={busy}
               />

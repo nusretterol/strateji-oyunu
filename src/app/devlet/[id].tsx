@@ -1,3 +1,4 @@
+import { withMoney } from '@/components/Money';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -7,7 +8,7 @@ import { Toast, type ToastMsg } from '@/components/Toast';
 import { Loading, Panel, PanelTitle } from '@/components/ui';
 import { DonateBox } from '@/features/DonateBox';
 import { devColor } from '@/game/devScore';
-import { formatAmount, formatGold, formatGoldInt } from '@/game/format';
+import { formatAmount, formatGold, formatGoldInt, formatMoney } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { formatDuration, useNow } from '@/game/useNow';
 import { resourceNames, type ResourceKey } from '@/game/types';
@@ -102,7 +103,7 @@ export default function DevletProfili() {
               <PanelTitle>{t('Bütçe')}</PanelTitle>
               {Object.keys(s.budget).length === 0 ? <Text style={styles.small}>{t('Bütçe boş.')}</Text> : null}
               {Object.entries(s.budget).map(([k, v]) => (
-                <Row key={k} label={k === 'money' ? t('Para') : k === 'gold' ? t('Altın') : resourceNames[k as ResourceKey] ?? k} value={k === 'money' ? formatAmount(v) : formatGoldInt(v)} />
+                <Row key={k} label={k === 'money' ? t('Para') : k === 'gold' ? t('Altın') : resourceNames[k as ResourceKey] ?? k} value={k === 'money' ? formatMoney(v) : formatGoldInt(v)} />
               ))}
             </Panel>
             <Panel>
@@ -181,7 +182,7 @@ function Row({ label, value, onPress }: { label: string; value: string; onPress?
     <>
       <Text style={styles.muted}>{label}</Text>
       <Text style={[styles.bold, onPress && { color: colors.money }]} numberOfLines={1}>
-        {value}
+        {withMoney(value)}
         {onPress ? ' ›' : ''}
       </Text>
     </>

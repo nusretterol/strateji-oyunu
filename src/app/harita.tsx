@@ -1,3 +1,4 @@
+import { withMoney } from '@/components/Money';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -8,7 +9,7 @@ import { GameButton, Panel, ProgressBar } from '@/components/ui';
 import { MapView } from '@/features/MapView';
 import { RegionDonate } from '@/features/RegionDonate';
 import { devColor, devLabel, devLevels } from '@/game/devScore';
-import { formatAmount } from '@/game/format';
+import { formatAmount, formatMoney } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { humanDuration } from '@/game/perkQuote';
 import { resourceColors } from '@/game/resourceColors';
@@ -351,11 +352,11 @@ export default function Harita() {
                     {info.travel.blocked ? (
                       <Text style={[styles.small, { color: colors.enemy }]}>{t('Bu devletin sınırları kapalı; yalnız vatandaşları girebilir.')}</Text>
                     ) : info.travel.fee ? (
-                      <Text style={styles.small}>{t('Seyahat ücreti dahil: {f} para (devlet bütçesine)', { f: formatAmount(info.travel.fee) })}</Text>
+                      <Text style={styles.small}>{withMoney(t('Seyahat ücreti dahil: {f} para (devlet bütçesine)', { f: formatMoney(info.travel.fee) }))}</Text>
                     ) : null}
                     <GameButton
                       tone="friend"
-                      label={t('Git · {m} para', { m: formatAmount(info.travel.money) })}
+                      label={t('Git · {m} para', { m: formatMoney(info.travel.money) })}
                       onPress={() => run('travel', { p_region: info.id }, () => t('{r} yolundasın', { r: info.name }))}
                       disabled={busy || traveling || !!info.travel.blocked || player.money < info.travel.money}
                     />

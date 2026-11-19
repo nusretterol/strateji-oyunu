@@ -1,9 +1,10 @@
+import { withMoney } from '@/components/Money';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { GameButton, Loading, Panel, PanelTitle, ProgressBar } from '@/components/ui';
-import { formatAmount, formatGold, formatGoldInt } from '@/game/format';
+import { formatAmount, formatGold, formatGoldInt, formatMoney, formatMoneyFull } from '@/game/format';
 import { useGame } from '@/game/GameProvider';
 import { resourceColors } from '@/game/resourceColors';
 import { resourceNames, type ResourceKey } from '@/game/types';
@@ -199,9 +200,9 @@ function QuickTrade({
   return (
     <View style={styles.qBox}>
       <Text style={styles.muted}>
-        {side === 'buy'
-          ? t('En ucuz satış: {p} · pazarda {n}', { p: formatGold(offers[0].price), n: formatAmount(marketAll) })
-          : t('En iyi alış: {p} · pazarda {n}', { p: formatGold(offers[0].price), n: formatAmount(marketAll) })}
+        {withMoney(side === 'buy'
+          ? t('En ucuz satış: {p} · pazarda {n}', { p: formatMoneyFull(offers[0].price), n: formatAmount(marketAll) })
+          : t('En iyi alış: {p} · pazarda {n}', { p: formatMoneyFull(offers[0].price), n: formatAmount(marketAll) }), 12)}
       </Text>
       <View style={styles.qRow}>
         <TextInput
@@ -225,8 +226,8 @@ function QuickTrade({
           label={
             got > 0
               ? side === 'buy'
-                ? t('{n} al · {m}', { n: formatAmount(got), m: formatAmount(total) })
-                : t('{n} sat · +{m}', { n: formatAmount(got), m: formatAmount(total) })
+                ? t('{n} al · {m}', { n: formatAmount(got), m: formatMoney(total) })
+                : t('{n} sat · +{m}', { n: formatAmount(got), m: formatMoney(total) })
               : side === 'buy'
                 ? t('Hızlı al')
                 : t('Hızlı sat')

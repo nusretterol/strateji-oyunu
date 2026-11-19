@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { GameButton, Panel, ProgressBar } from '@/components/ui';
-import { formatAmount, formatGold, formatGoldInt } from '@/game/format';
+import { formatAmount, formatGold, formatGoldInt, formatMoney } from '@/game/format';
 import { errorText, isPremium, useGame } from '@/game/GameProvider';
 import { humanDuration, perkQuote } from '@/game/perkQuote';
 import { perkNames, type PerkTraining } from '@/game/types';
@@ -93,7 +93,7 @@ export default function Statlar() {
                   <>
                     <GameButton
                       tone="friend"
-                      label={t('Para · {d} · {m}', { d: humanDuration(money.seconds), m: formatAmount(money.money) })}
+                      label={t('Para · {d} · {m}', { d: humanDuration(money.seconds), m: formatMoney(money.money) })}
                       onPress={() => start(p, 'money')}
                       disabled={busy || !!perk}
                     />

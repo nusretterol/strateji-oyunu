@@ -39,3 +39,17 @@ export function formatGoldInt(value: number | string): string {
   if (!Number.isFinite(n)) return '0';
   return Math.floor(n + 1e-9).toLocaleString('tr-TR', { maximumFractionDigits: 0 });
 }
+
+// Para işareti: metinde bu karakter, ekranda para simgesine (banknot) çevrilir (bkz. components/Money.tsx).
+// Çevrilmeyen yerde genel para işareti "¤" olarak görünür.
+export const MONEY = '¤';
+
+// Para tutarı: simge + kısaltılmış sayı (ör. "¤ 12,5 B")
+export function formatMoney(value: number | string): string {
+  return `${MONEY}${formatAmount(value)}`;
+}
+
+// Para tutarı kısaltmadan (birim fiyatlar ve küçük tutarlar için)
+export function formatMoneyFull(value: number | string): string {
+  return `${MONEY}${formatGold(value)}`;
+}

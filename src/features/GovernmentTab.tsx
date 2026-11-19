@@ -1,10 +1,11 @@
+import { withMoney } from '@/components/Money';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { SelectField } from '@/components/SelectField';
 import { GameButton, Panel, PanelTitle } from '@/components/ui';
 import { DonateBox } from '@/features/DonateBox';
-import { formatAmount, formatGold, formatGoldInt } from '@/game/format';
+import { formatAmount, formatGold, formatGoldInt, formatMoney } from '@/game/format';
 import { resourceNames } from '@/game/types';
 import { t, trName } from '@/i18n';
 import { colors, radius } from '@/theme';
@@ -266,7 +267,7 @@ function Donate({ gov, busy, run }: { gov: Government; busy: boolean; run: Run }
       <PanelTitle>{t('Bütçeye bağış')}</PanelTitle>
       <Text style={styles.small}>{t('{s} bütçesine para, altın ya da kaynak bağışla. Bütçe binalar, savaşlar ve araştırmalar için harcanır.', { s: trName(gov.state?.name ?? '') })}</Text>
       <Text style={styles.small}>
-        {t('Bütçede: {b}', { b: entries.length ? entries.map(([k, v]) => `${k === 'money' || k === 'gold' ? formatGoldInt(Number(v)) : formatAmount(Number(v))} ${itemName(k)}`).join(' · ') : t('boş') })}
+        {withMoney(t('Bütçede: {b}', { b: entries.length ? entries.map(([k, v]) => (k === 'money' ? formatMoney(Number(v)) : `${k === 'gold' ? formatGoldInt(Number(v)) : formatAmount(Number(v))} ${itemName(k)}`)).join(' · ') : t('boş') }))}
       </Text>
       <DonateBox target="state" id={gov.state?.id ?? null} busy={busy} run={run} />
       {gov.top_donors.length ? (
@@ -276,7 +277,7 @@ function Donate({ gov, busy, run }: { gov: Government; busy: boolean; run: Run }
             <View key={`${d.nickname}-${d.item}-${i}`} style={styles.rowBetween}>
               <Text style={styles.muted}>{d.nickname}</Text>
               <Text style={styles.small}>
-                {d.item === 'money' || d.item === 'gold' ? formatGoldInt(d.total) : formatAmount(d.total)} {itemName(d.item)}
+                {d.item === 'money' ? withMoney(formatMoney(d.total)) : `${d.item === 'gold' ? formatGoldInt(d.total) : formatAmount(d.total)} ${itemName(d.item)}`}
               </Text>
             </View>
           ))}

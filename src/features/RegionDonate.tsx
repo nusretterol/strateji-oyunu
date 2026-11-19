@@ -1,8 +1,9 @@
+import { withMoney } from '@/components/Money';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { DonateBox } from '@/features/DonateBox';
-import { formatAmount, formatGoldInt } from '@/game/format';
+import { formatAmount, formatGoldInt, formatMoney } from '@/game/format';
 import { resourceNames } from '@/game/types';
 import { t } from '@/i18n';
 import { colors, radius } from '@/theme';
@@ -33,7 +34,7 @@ export function RegionDonate({
       <Text style={styles.small}>
         {autonomy ? `${t('Özerklik: {a}', { a: autonomy })} · ` : ''}
         {t('Vali: {n}', { n: governor ?? t('yok') })} · {autonomy ? t('Özerklik bütçesi') : t('İl bütçesi')}:{' '}
-        {entries.length ? entries.map(([k, v]) => `${k === 'money' || k === 'gold' ? formatGoldInt(Number(v)) : formatAmount(Number(v))} ${itemName(k)}`).join(' · ') : t('boş')}
+        {entries.length ? withMoney(entries.map(([k, v]) => (k === 'money' ? formatMoney(Number(v)) : `${k === 'gold' ? formatGoldInt(Number(v)) : formatAmount(Number(v))} ${itemName(k)}`)).join(' · ')) : t('boş')}
       </Text>
       {open ? (
         <>

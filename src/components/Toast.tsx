@@ -1,3 +1,4 @@
+import { withMoney } from '@/components/Money';
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
@@ -26,7 +27,7 @@ export function Toast({ msg, onDone }: { msg: ToastMsg | null; onDone: () => voi
         exiting={FadeOutUp}
         accessibilityLiveRegion="polite"
         style={[styles.toast, { backgroundColor: reward ? colors.gold : colors.enemy }]}>
-        <Text style={[styles.text, { color: reward ? '#2A1C00' : '#FFFFFF' }]}>{msg.text}</Text>
+        <Text style={[styles.text, { color: reward ? '#2A1C00' : '#FFFFFF' }]}>{withMoney(msg.text, 15)}</Text>
       </Animated.View>
     </View>
   );

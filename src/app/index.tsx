@@ -10,7 +10,7 @@ import { HeadlineTicker, timeAgo, type Headline } from '@/features/Headlines';
 import { ChatCard, FrontCard, MarketCard, RegionCard, type HomeOverview } from '@/features/HomeWidgets';
 import { QuestsPanel, type Quests } from '@/features/QuestsPanel';
 import { GameButton, Panel, PanelTitle, ProgressBar } from '@/components/ui';
-import { formatAmount, formatGold, formatGoldInt } from '@/game/format';
+import { formatAmount, formatGold, formatGoldInt, formatMoney } from '@/game/format';
 import { errorText, isPremium, useGame } from '@/game/GameProvider';
 import { humanDuration, perkQuote } from '@/game/perkQuote';
 import { perkNames, resourceNames, resourceUnits, type PerkTraining, type ResourceKey } from '@/game/types';
@@ -96,7 +96,7 @@ export default function AnaUs() {
       return;
     }
     const r = data as { wage_money: number; wage_gold: number; xp: number };
-    const pay = Number(r.wage_gold) > 0 ? `+${formatGoldInt(r.wage_gold)} ${t('altın')}` : `+${formatAmount(r.wage_money)} ${t('para')}`;
+    const pay = Number(r.wage_gold) > 0 ? `+${formatGoldInt(r.wage_gold)} ${t('altın')}` : `+${formatMoney(r.wage_money)}`;
     setToast({ id: Date.now(), text: `${pay} · +${r.xp} XP`, tone: 'reward' });
     await Promise.all([refresh(), loadQuests()]);
   }
@@ -217,7 +217,7 @@ export default function AnaUs() {
                         </Text>
                       </Pressable>
                       <QuickButton
-                        label={`${humanDuration(money.seconds)} · ${formatAmount(money.money)}`}
+                        label={`${humanDuration(money.seconds)} · ${formatMoney(money.money)}`}
                         a11y={t('{p} eğitimini parayla başlat', { p: perkNames[p] })}
                         color={colors.friend}
                         disabled={busy || player.money < money.money}

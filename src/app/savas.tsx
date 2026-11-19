@@ -1,3 +1,4 @@
+import { withMoney } from '@/components/Money';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -6,7 +7,7 @@ import { Screen } from '@/components/Screen';
 import { ArmyTab, orderText, type ArmyOrder } from '@/features/ArmyTab';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { GameButton, Loading, Panel, PanelTitle } from '@/components/ui';
-import { formatAmount, formatGold, formatGoldInt } from '@/game/format';
+import { formatAmount, formatGold, formatGoldInt, formatMoneyFull } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { resourceColors } from '@/game/resourceColors';
 import type { WarRow, WarsOverview, WeaponInfo, WeaponKey } from '@/game/types';
@@ -347,7 +348,7 @@ function WeaponCard({ w, busy, onCraft }: { w: WeaponInfo; busy: boolean; onCraf
     w.cost_oil > 0 ? `${formatGold(w.cost_oil * qty)} ${t('petrol')}` : null,
     w.cost_ore > 0 ? `${formatGold(w.cost_ore * qty)} ${t('cevher')}` : null,
     w.cost_uranium > 0 ? `${formatGold(w.cost_uranium * qty)} ${t('uranyum')}` : null,
-    w.cost_money > 0 ? `${formatGold(w.cost_money * qty)} ${t('para')}` : null,
+    w.cost_money > 0 ? formatMoneyFull(w.cost_money * qty) : null,
   ].filter(Boolean);
   return (
     <Panel style={{ flex: 1, gap: 8 }}>
@@ -372,7 +373,7 @@ function WeaponCard({ w, busy, onCraft }: { w: WeaponInfo; busy: boolean; onCraf
         })}
       </View>
       <Text style={styles.small}>
-        {t('Maliyet:')} {parts.join(' + ')}
+        {t('Maliyet:')} {withMoney(parts.join(' + '), 12)}
       </Text>
       <GameButton tone="xp" label={t('{n} adet üret', { n: qty })} onPress={() => onCraft(w, qty)} disabled={busy} />
     </Panel>

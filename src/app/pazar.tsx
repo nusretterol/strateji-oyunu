@@ -1,3 +1,4 @@
+import { withMoney } from '@/components/Money';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -5,7 +6,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { GameButton, Loading, Panel, PanelTitle, ProgressBar } from '@/components/ui';
-import { formatAmount, formatGold, formatGoldInt } from '@/game/format';
+import { formatAmount, formatGold, formatGoldInt, formatMoney } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { resourceNames, resourceUnits, type Economy, type FactoryRow, type MyFactory, type ResourceKey } from '@/game/types';
 import { resourceColors } from '@/game/resourceColors';
@@ -32,7 +33,7 @@ const tabs: { key: Tab; label: string }[] = [
 function wageText(f: { resource: ResourceKey; per10_wage: number }) {
   return f.resource === 'gold'
     ? `+${formatGoldInt(f.per10_wage)} ${t('altın')}`
-    : `+${formatAmount(f.per10_wage)} ${t('para')}`;
+    : `+${formatMoney(f.per10_wage)}`;
 }
 
 export default function Ekonomi() {
@@ -161,7 +162,7 @@ function RegionTab({ eco, busy, onJoin }: { eco: Economy; busy: boolean; onJoin:
                 </Text>
               </View>
               <View style={{ alignItems: 'flex-end', marginRight: 8 }}>
-                <Text style={[styles.bold, { color: f.resource === 'gold' ? colors.gold : colors.money }]}>{wageText(f)}</Text>
+                <Text style={[styles.bold, { color: f.resource === 'gold' ? colors.gold : colors.money }]}>{withMoney(wageText(f))}</Text>
                 <Text style={styles.small}>{t('10 enerji başına')}</Text>
               </View>
               {employed ? (
@@ -256,7 +257,7 @@ function MyTab({ eco, busy, act }: { eco: Economy; busy: boolean; act: Act }) {
         </Text>
         <GameButton
           tone="gold"
-          label={t('Kur · {m} para + {g} altın', { m: formatAmount(buildMoney), g: buildGold })}
+          label={t('Kur · {m} para + {g} altın', { m: formatMoney(buildMoney), g: buildGold })}
           onPress={build}
           disabled={busy || !resource || !canAfford}
         />
@@ -323,7 +324,7 @@ function OwnFactory({
       ? upLeft > 0
         ? t('Sv {l} yükseltiliyor · {t}', { l: f.level + 1, t: formatDuration(upLeft) })
         : t('Yükseltme tamamlanıyor…')
-      : t('Sv {l} · {m} + {g} altın · {d}', { l: f.level + 1, m: formatAmount(upMoney), g: formatGoldInt(upGold), d: formatDuration(upMs) });
+      : t('Sv {l} · {m} + {g} altın · {d}', { l: f.level + 1, m: formatMoney(upMoney), g: formatGoldInt(upGold), d: formatDuration(upMs) });
   return (
     <Panel style={[styles.factory, employed && { borderColor: colors.friend }]}>
       <View style={[styles.resDot, { backgroundColor: resourceColors[f.resource] }]} />

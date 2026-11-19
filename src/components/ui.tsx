@@ -1,3 +1,4 @@
+import { withMoney } from '@/components/Money';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -48,7 +49,7 @@ export function GameButton({
         },
         style,
       ]}>
-      <Text style={[styles.buttonText, { color: disabled ? colors.muted : t.fg }]}>{label}</Text>
+      <Text style={[styles.buttonText, { color: disabled ? colors.muted : t.fg }]}>{withMoney(label, 15)}</Text>
     </Pressable>
   );
 }

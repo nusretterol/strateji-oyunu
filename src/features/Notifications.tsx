@@ -1,3 +1,4 @@
+import { withMoney } from '@/components/Money';
 import { Ionicons } from '@expo/vector-icons';
 import { router, usePathname, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -5,7 +6,7 @@ import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, View }
 
 import { officeName, type Office } from '@/features/GovernmentTab';
 import { timeAgo } from '@/features/Headlines';
-import { formatGold, formatGoldInt } from '@/game/format';
+import { formatGold, formatGoldInt, formatMoneyFull } from '@/game/format';
 import { perkNames, resourceNames, type PerkTraining, type ResourceKey } from '@/game/types';
 import { t, translateTitle, trName } from '@/i18n';
 import { supabase } from '@/lib/supabase';
@@ -102,7 +103,7 @@ export function notificationText(n: Item): { text: string; icon: keyof typeof Io
     case 'army_rank':
       return { text: t('{a} ordusunda yeni rütben: {r}', { a: String(p.army ?? ''), r: t(['', 'Er', 'Çavuş', 'Teğmen', 'Yüzbaşı', 'Albay'][Number(p.rank)] ?? '') }), icon: 'star', color: colors.xp };
     case 'auction_outbid':
-      return { text: t('Açık artırmada teklifin geçildi; paran iade edildi. Yeni teklif: {b}', { b: formatGold(p.bid) }), icon: 'hammer', color: colors.enemy };
+      return { text: t('Açık artırmada teklifin geçildi; paran iade edildi. Yeni teklif: {b}', { b: formatMoneyFull(p.bid) }), icon: 'hammer', color: colors.enemy };
     case 'factory_upgraded':
       return { text: t('{f} {l}. seviyeye çıktı', { f: String(p.factory ?? ''), l: String(p.level ?? '') }), icon: 'construct', color: colors.gold };
     case 'auction_won':
@@ -114,7 +115,7 @@ export function notificationText(n: Item): { text: string; icon: keyof typeof Io
         color: colors.gold,
       };
     case 'auction_sold':
-      return { text: t('{f} ihalede satıldı · +{b} para', { f: String(p.factory ?? ''), b: formatGold(p.bid) }), icon: 'cash', color: colors.money };
+      return { text: t('{f} ihalede satıldı · +{b} para', { f: String(p.factory ?? ''), b: formatMoneyFull(p.bid) }), icon: 'cash', color: colors.money };
     case 'office_appointed':
       return {
         text: t('{s} hükümetinde yeni görevin: {o}', { s: trName(String(p.state ?? '')), o: officeName(p.office as Office) + (p.region ? ` · ${String(p.region)}` : '') }),
@@ -210,7 +211,7 @@ export function NotificationBell() {
                       onPress={() => go(n)}
                       style={({ pressed }) => [styles.row, !n.read && { borderColor: x.color }, pressed && { backgroundColor: colors.line }]}>
                       <Ionicons name={x.icon} size={18} color={x.color} />
-                      <Text style={styles.text}>{x.text}</Text>
+                      <Text style={styles.text}>{withMoney(x.text)}</Text>
                       <Text style={styles.time}>{timeAgo(n.at)}</Text>
                     </Pressable>
                   );

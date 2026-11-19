@@ -6,7 +6,7 @@ import { Screen } from '@/components/Screen';
 import { Toast, type ToastMsg } from '@/components/Toast';
 import { GameButton, Loading, Panel, PanelTitle } from '@/components/ui';
 import { timeAgo } from '@/features/Headlines';
-import { formatAmount } from '@/game/format';
+import { formatAmount, formatMoney } from '@/game/format';
 import { errorText, useGame } from '@/game/GameProvider';
 import { formatDuration, useNow } from '@/game/useNow';
 import { t, trName } from '@/i18n';
@@ -307,7 +307,7 @@ function MyPaper({ info, onChanged, notify, reloadInfo }: { info: PaperInfo | nu
           />
           <GameButton
             tone="gold"
-            label={t('Gazete kur · {m} para', { m: formatAmount(info.cost) })}
+            label={t('Gazete kur · {m} para', { m: formatMoney(info.cost) })}
             onPress={create}
             disabled={busy || name.trim().length < 3 || !canAfford}
           />

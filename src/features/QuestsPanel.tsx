@@ -1,10 +1,11 @@
+import { withMoney } from '@/components/Money';
 import { router, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Panel, PanelTitle, ProgressBar } from '@/components/ui';
 import { openDailyCalendar } from '@/features/DailyCalendar';
-import { formatGold, formatGoldInt } from '@/game/format';
+import { formatGold, formatGoldInt, formatMoneyFull } from '@/game/format';
 import { t } from '@/i18n';
 import { colors } from '@/theme';
 
@@ -68,7 +69,7 @@ export function QuestsPanel({ data, busy, act, now, header }: { data: Quests | n
                   </Text>
                   <Text style={styles.small}>
                     {formatGoldInt(q.progress)} / {formatGoldInt(q.target)} · +{formatGoldInt(q.gold)} {t('altın')}
-                    {q.money ? ` + ${formatGold(q.money)} ${t('para')}` : ''}
+                    {q.money ? withMoney(` + ${formatMoneyFull(q.money)}`) : ''}
                   </Text>
                 </Pressable>
                 {q.claimed ? (
@@ -95,7 +96,7 @@ export function QuestsPanel({ data, busy, act, now, header }: { data: Quests | n
             <Text style={[styles.bold, { color: colors.gold }]}>{t('Hepsini bitir bonusu')}</Text>
             <Text style={styles.small}>
               +{formatGoldInt(data.bonus_gold)} {t('altın')}
-              {data.bonus_money ? ` + ${formatGold(data.bonus_money)} ${t('para')}` : ''}
+              {data.bonus_money ? withMoney(` + ${formatMoneyFull(data.bonus_money)}`) : ''}
             </Text>
           </View>
           {data.bonus_claimed ? (

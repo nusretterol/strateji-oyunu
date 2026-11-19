@@ -1,3 +1,4 @@
+import { withMoney } from '@/components/Money';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -9,7 +10,7 @@ import { GameButton, Loading, Panel, PanelTitle } from '@/components/ui';
 import { DiplomacyTab } from '@/features/DiplomacyTab';
 import { GovernmentTab, LeaderAppointments, type Government } from '@/features/GovernmentTab';
 import { devColor } from '@/game/devScore';
-import { formatGold, formatGoldInt } from '@/game/format';
+import { formatGold, formatGoldInt, formatMoney } from '@/game/format';
 import { resourceColors } from '@/game/resourceColors';
 import { errorText, useGame } from '@/game/GameProvider';
 import { resourceNames, type ResourceKey } from '@/game/types';
@@ -260,11 +261,11 @@ function StateTab({ data, powers, gov, busy, now, run }: { data: Politics; power
             {t('Başkent {c} · {r} il · {n} vatandaş · Vergi %{x}', { c: st.capital ?? '—', r: st.regions, n: st.citizens, x: st.tax_pct })}
           </Text>
           <Text style={styles.small}>
-            {t('Pazar vergisi %{m} · Sınırlar {b} · Seyahat ücreti {f}', {
+            {withMoney(t('Pazar vergisi %{m} · Sınırlar {b} · Seyahat ücreti {f}', {
               m: st.market_tax_pct,
               b: st.borders_open ? t('açık') : t('kapalı'),
-              f: formatGold(st.travel_fee),
-            })}
+              f: formatMoney(st.travel_fee),
+            }))}
           </Text>
           <Pressable accessibilityRole="link" onPress={() => router.navigate({ pathname: '/devlet/[id]', params: { id: String(st.id) } })} style={{ minHeight: 44, justifyContent: 'center' }}>
             <Text style={{ color: colors.gold, fontWeight: '800', fontSize: 12 }}>{t('Devlet sayfası ›')}</Text>

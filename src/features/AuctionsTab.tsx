@@ -1,3 +1,4 @@
+import { withMoney } from '@/components/Money';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
@@ -5,7 +6,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { SelectField } from '@/components/SelectField';
 import { GameButton, Loading, Panel, PanelTitle } from '@/components/ui';
 import { timeAgo } from '@/features/Headlines';
-import { formatAmount, formatGold, formatGoldInt } from '@/game/format';
+import { formatAmount, formatGold, formatGoldInt, formatMoney } from '@/game/format';
 import { resourceNames, type ResourceKey } from '@/game/types';
 import { formatDuration, useNow } from '@/game/useNow';
 import { t } from '@/i18n';
@@ -90,7 +91,7 @@ export function AuctionsTab({ busy, act, level, money }: { busy: boolean; act: A
                   </Text>
                 ) : null}
                 <Text style={styles.muted}>
-                  {a.top_bid ? t('En yüksek: {b} · {n}', { b: formatAmount(a.top_bid), n: a.top_bidder ?? '' }) : t('Başlangıç: {b}', { b: formatAmount(a.min_bid) })}
+                  {a.top_bid ? withMoney(t('En yüksek: {b} · {n}', { b: formatMoney(a.top_bid), n: a.top_bidder ?? '' })) : withMoney(t('Başlangıç: {b}', { b: formatMoney(a.min_bid) }))}
                   {' · '}
                   {t('{n} teklif', { n: a.bids })}
                 </Text>
@@ -114,7 +115,7 @@ export function AuctionsTab({ busy, act, level, money }: { busy: boolean; act: A
                     label={a.mine_top ? t('Öndesin · artır') : t('Teklif ver')}
                     disabled={busy || !canBid || value < a.next_min || money + (a.mine_top ? a.top_bid ?? 0 : 0) < value}
                     onPress={async () => {
-                      await run('place_bid', { p_auction: a.id, p_amount: value }, () => t('Teklifin verildi: {b}', { b: formatAmount(value) }));
+                      await run('place_bid', { p_auction: a.id, p_amount: value }, () => t('Teklifin verildi: {b}', { b: formatMoney(value) }));
                       setBid({ ...bid, [a.id]: '' });
                     }}
                   />
@@ -161,7 +162,7 @@ export function AuctionsTab({ busy, act, level, money }: { busy: boolean; act: A
           {data.recent.length === 0 ? <Text style={styles.small}>{t('Henüz sonuçlanan ihale yok.')}</Text> : null}
           {data.recent.map((r, i) => (
             <Text key={i} style={styles.small} numberOfLines={1}>
-              {lotText(r)} · {r.winner ? t('{n} · {b}', { n: r.winner, b: formatAmount(r.bid ?? 0) }) : t('teklif yok')} · {timeAgo(r.at)}
+              {lotText(r)} · {r.winner ? withMoney(t('{n} · {b}', { n: r.winner, b: formatMoney(r.bid ?? 0) })) : t('teklif yok')} · {timeAgo(r.at)}
             </Text>
           ))}
         </Panel>

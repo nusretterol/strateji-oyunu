@@ -24,7 +24,7 @@ type Data = {
   sanctioned_by: string[];
   states: { id: number; name: string }[];
 };
-const items = ['oil', 'ore', 'uranium', 'diamonds'] as const;
+const items = ['oil', 'ore', 'coal', 'gas', 'uranium', 'diamonds'] as const;
 
 // Ekonomi › Devlet pazarı: devletler bütçelerindeki kaynakları birbirine satar. Yaptırım listesi de burada.
 export function StateMarketTab({ busy, act }: { busy: boolean; act: Act }) {

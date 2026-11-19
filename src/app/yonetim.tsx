@@ -50,6 +50,7 @@ type ClientError = {
 };
 type PlayerFile = {
   nickname: string;
+  is_bot?: boolean;
   role: string;
   level: number;
   money: number;
@@ -491,6 +492,7 @@ function PlayerTab({ admin, busy, run, notify }: { admin: boolean; busy: boolean
         {p ? (
           <Panel>
             <Text style={styles.title}>{p.nickname}</Text>
+            {p.is_bot ? <Row label="Tür" value="Bot (otomatik oyuncu)" /> : null}
             <Row label="Rol" value={p.role} />
             <Row label="Seviye" value={String(p.level)} />
             <Row label="Para" value={formatGold(p.money)} />

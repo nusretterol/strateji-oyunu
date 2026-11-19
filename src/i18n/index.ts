@@ -78,6 +78,8 @@ const patterns: [RegExp, string][] = [
   [/^oyuncu bulunamadı: (.+)$/, 'Player not found: $1'],
   [/^bütçede yeterli altın yok \((.+) gerekli\)$/, 'Not enough gold in the budget ($1 needed)'],
   [/^bütçede yeterli cevher yok \((.+) gerekli\)$/, 'Not enough ore in the budget ($1 needed)'],
+  [/^bütçede yeterli kömür yok \((.+) gerekli\)$/, 'Not enough coal in the budget ($1 needed)'],
+  [/^bütçede yeterli doğalgaz yok \((.+) gerekli\)$/, 'Not enough natural gas in the budget ($1 needed)'],
   [/^bütçede yeterli (\w+) yok$/, 'Not enough $1 in the budget'],
 ];
 

@@ -11,7 +11,7 @@ import { supabase } from '@/lib/supabase';
 import { colors, radius } from '@/theme';
 
 type Run = (fn: string, args: Record<string, unknown>, ok: (d: unknown) => string) => unknown;
-const items = ['money', 'gold', 'oil', 'ore', 'uranium', 'diamonds'] as const;
+const items = ['money', 'gold', 'oil', 'ore', 'coal', 'gas', 'uranium', 'diamonds'] as const;
 type Item = (typeof items)[number];
 export const donateItemName = (k: string) => (k === 'money' ? t('Para') : (resourceNames as Record<string, string>)[k] ?? k);
 

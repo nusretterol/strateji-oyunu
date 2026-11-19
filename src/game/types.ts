@@ -44,7 +44,7 @@ export const perkNames: Record<PerkTraining['perk'], string> = translated({
   endurance: 'Dayanıklılık',
 });
 
-export type ResourceKey = 'gold' | 'oil' | 'ore' | 'uranium' | 'diamonds' | WeaponKey;
+export type ResourceKey = 'gold' | 'oil' | 'ore' | 'uranium' | 'diamonds' | 'coal' | 'gas' | WeaponKey;
 export type WeaponKey = 'tanks' | 'aircraft' | 'missiles';
 
 export const resourceNames: Record<ResourceKey, string> = translated({
@@ -53,6 +53,8 @@ export const resourceNames: Record<ResourceKey, string> = translated({
   ore: 'Cevher',
   uranium: 'Uranyum',
   diamonds: 'Elmas',
+  coal: 'Kömür',
+  gas: 'Doğalgaz',
   tanks: 'Tank',
   aircraft: 'Uçak',
   missiles: 'Füze',
@@ -64,6 +66,8 @@ export const resourceUnits: Record<ResourceKey, string> = translated({
   ore: 'ton',
   uranium: 'gr',
   diamonds: 'karat',
+  coal: 'ton',
+  gas: 'm³',
   tanks: 'adet',
   aircraft: 'adet',
   missiles: 'adet',

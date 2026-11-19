@@ -505,7 +505,7 @@ function ProposeLaw({ data, gov, powers, busy, run }: { data: Politics; gov: Gov
           <SelectField
             label={t('Kaynak')}
             value={resource}
-            options={(['gold', 'oil', 'ore', 'uranium', 'diamonds'] as const)
+            options={(['gold', 'oil', 'ore', 'coal', 'gas', 'uranium', 'diamonds'] as const)
               .filter((k) => !sel || (sel.resources?.[k] ?? 0) > 0)
               .map((k) => ({ key: k, label: resourceNames[k], sub: sel ? t('Endeks {l}', { l: sel.resources?.[k] ?? 0 }) : undefined, color: resourceColors[k] }))}
             onChange={setResource}
@@ -521,7 +521,7 @@ function ProposeLaw({ data, gov, powers, busy, run }: { data: Politics; gov: Gov
         <SelectField
           label={t('Kaynak')}
           value={resource}
-          options={(['gold', 'oil', 'ore', 'uranium', 'diamonds'] as const).map((k) => ({ key: k, label: resourceNames[k], sub: sel ? t('Seviye {l}', { l: sel.resources?.[k] ?? 0 }) : undefined, color: resourceColors[k] }))}
+          options={(['gold', 'oil', 'ore', 'coal', 'gas', 'uranium', 'diamonds'] as const).map((k) => ({ key: k, label: resourceNames[k], sub: sel ? t('Seviye {l}', { l: sel.resources?.[k] ?? 0 }) : undefined, color: resourceColors[k] }))}
           onChange={setResource}
         />
       ) : null}
@@ -539,7 +539,7 @@ function ProposeLaw({ data, gov, powers, busy, run }: { data: Politics; gov: Gov
           <SelectField
             label={t('Aktarılacak')}
             value={item}
-            options={['gold', 'money', 'oil', 'ore', 'uranium'].map((k) => ({ key: k, label: t(budgetNames[k]), sub: formatGoldInt(Number(data.state?.budget?.[k] ?? 0)) }))}
+            options={['gold', 'money', 'oil', 'ore', 'coal', 'gas', 'uranium', 'diamonds'].map((k) => ({ key: k, label: t(budgetNames[k]), sub: formatGoldInt(Number(data.state?.budget?.[k] ?? 0)) }))}
             onChange={(k) => {
               setItem(k);
               setAmount(k === 'gold' ? 10 : 1000);

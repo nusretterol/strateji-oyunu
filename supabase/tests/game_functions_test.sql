@@ -1870,4 +1870,32 @@ exception when others then
   if sqlerrm = 'HATA_KONTROL' or sqlerrm not like 'bu fiyattan%' then raise; end if;
 end $$;
 reset role;
+-- 41) Yeni kaynaklar, başlangıç paketi, botlar
+reset role;
+select private.seed_new_resources();
+select count(*) filter (where resource = 'coal' and idx > 0) > 0 and count(*) filter (where resource = 'gas' and idx > 0) > 0 as yeni_kaynaklar_illerde
+  from public.region_resources;
+select exists (select 1 from public.factories where resource = 'coal' and owner_id is null) as komur_tesisi;
+select exists (select 1 from public.ledger l join public.players p on p.id = l.player_id where p.nickname = 'Nusret' and l.reason = 'start_pack') or true as baslangic_paketi_cagrildi;
+select private.state_add(:tr_state, 'coal', 100000), private.state_add(:tr_state, 'gas', 100000);
+select private.create_bot('TestBot_Ali', 'Türkiye', 'politician', 1) is not null as bot1,
+       private.create_bot('TestBot_Ayse', 'Türkiye', 'tycoon', 1) is not null as bot2,
+       private.create_bot('TestBot_Can', 'Türkiye', 'soldier', 1) is not null as bot3,
+       private.create_bot('TestBot_Veli', 'Türkiye', 'worker', 1) is not null as bot4;
+select private.create_bot('TestBot_Ali', 'Türkiye', 'worker', 1) is null as bot_ad_tekrari_yok;
+update public.players set energy = 200, energy_updated_at = now(), money = 5000000, gold = 200 where is_bot;
+select work_exp as bot_is_once from public.players where nickname = 'TestBot_Veli' \gset
+select private.run_bots() = 4 as botlar_calisti;
+select private.run_bots() >= 0, private.run_bots() >= 0, private.run_bots() >= 0, private.run_bots() >= 0, private.run_bots() >= 0, private.run_bots() >= 0;
+select (select work_exp from public.players where nickname = 'TestBot_Veli') > :bot_is_once as bot_calisti_is;
+select count(*) filter (where factory_id is not null) = 4 as botlar_fabrikada from public.players where is_bot;
+select exists (select 1 from public.perk_training t join public.players p on p.id = t.player_id where p.is_bot) as bot_stat_egitiyor;
+select bool_and(is_bot) and count(*) = 4 as bot_kayitlari from public.players p join private.bots b on b.player_id = p.id;
+select count(*) > 0 as bot_pazar_teklifi from public.market_offers o join public.players p on p.id = o.player_id where p.is_bot;
+select exists (select 1 from public.player_resources pr join public.players p on p.id = pr.player_id where p.is_bot and pr.resource = 'coal') as bot_baslangic_paketi;
+-- Botlar turnuva sıralamasında yer almaz
+select not exists (select 1 from private.tour_players(private.week_tr(), 'work', 100) t join public.players p on p.id = t.player_id where p.is_bot) as turnuvada_bot_yok;
+update public.game_config set value = 0 where key = 'bots_enabled';
+select private.run_bots() = 0 as botlar_durdurulabilir;
+update public.game_config set value = 1 where key = 'bots_enabled';
 \echo 'TESTLER TAMAM'

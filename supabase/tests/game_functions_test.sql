@@ -1956,4 +1956,46 @@ select set_config('request.jwt.claim.sub', :'okur1', false);
 select (public.region_profile(:ankara_id)->'indexes'->'health'->>'value')::int = 8
    and jsonb_array_length(public.region_profile(:ankara_id)->'index_log') >= 3 as il_sayfasi;
 reset role;
+-- 43) Çevrimdışı kazanç ve ödüllü reklam
+reset role;
+update public.players set seen_at = now() - interval '3 hours', level = 10 where id = :'okur1';
+select money as okur1_para from public.players where id = :'okur1' \gset
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'okur1', false);
+select (public.away_report()->'offline'->>'amount')::bigint = 18000 as cevrimdisi_kazanc;
+reset role;
+select money = :okur1_para + 18000 as cevrimdisi_para, (select id from public.offline_income where player_id = :'okur1' order by id desc limit 1) as off_id
+  from public.players where id = :'okur1' \gset
+\echo :cevrimdisi_para
+set role authenticated;
+select (public.claim_ad_reward('offline', :off_id, 'nonce-offline-1')->>'granted')::boolean as reklam_2x;
+select (public.claim_ad_reward('offline', :off_id, 'nonce-offline-1')->>'already')::boolean as ayni_reklam_tekrar_yok;
+reset role;
+do $$ begin
+  perform public.claim_ad_reward('offline', (select id from public.offline_income order by id desc limit 1), 'nonce-offline-2');
+  raise exception 'HATA_KONTROL';
+exception when others then
+  if sqlerrm <> 'bu kazanç artık katlanamaz' then raise; end if;
+end $$;
+select money = :okur1_para + 36000 as iki_kat_para from public.players where id = :'okur1';
+-- Stat hızlandırma
+delete from public.perk_training where player_id = :'okur1';
+insert into public.perk_training (player_id, perk, target_level, paid_with, ends_at) select :'okur1', 'strength', strength + 1, 'money', now() + interval '50 minutes' from public.players where id = :'okur1';
+set role authenticated;
+select (public.claim_ad_reward('perk', null, 'nonce-perk-1')->>'granted')::boolean as stat_reklam;
+reset role;
+select ends_at between now() + interval '19 minutes' and now() + interval '21 minutes' as stat_30dk_kisaldi from public.perk_training where player_id = :'okur1';
+select strength as guc_once from public.players where id = :'okur1' \gset
+set role authenticated;
+select (public.claim_ad_reward('perk', null, 'nonce-perk-2')->>'granted')::boolean as stat_reklam2;
+reset role;
+select not exists (select 1 from public.perk_training where player_id = :'okur1') and (select strength from public.players where id = :'okur1') = :guc_once + 1 as stat_bitti;
+-- SSV yolu (servis rolü) ve günlük sınır
+select (public.ssv_grant_ad_reward(:'okur1', '{"k":"perk","n":"nonce-ssv-1"}', 'tx-1')->>'granted')::boolean = false as ssv_egitim_yoksa_hata;
+update public.game_config set value = 0 where key = 'ad_trust_client';
+set role authenticated;
+select (public.claim_ad_reward('perk', null, 'nonce-perk-3')->>'pending')::boolean as guvensiz_istemci_bekler;
+select (public.ad_offers()->>'perk_left')::int = 3 as kalan_hak;
+reset role;
+update public.game_config set value = 1 where key = 'ad_trust_client';
 \echo 'TESTLER TAMAM'
